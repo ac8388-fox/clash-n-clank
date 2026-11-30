@@ -5,7 +5,8 @@ import './combat.test.js';
 import './world.test.js';
 import './ui.test.js';
 
-const results = await runAll();
+// --quick skips the slow balance tests (hundreds of simulated fights).
+const results = await runAll({ includeSlow: !process.argv.includes('--quick') });
 let failed = 0;
 for (const r of results) {
   if (r.pass) console.log('  pass  ' + r.name);

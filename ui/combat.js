@@ -1,11 +1,12 @@
 // Combat (Build Spec → "Combat resolution", "Interface implementation").
-// Carousel page 1: Pray (up), the weapon's main attack (right), Block (down),
-// Item (left). Page 2: the weapon's other three attacks, each on the side it
-// hits. Later pages: abilities four at a time, each on its side where free;
-// spent abilities stay in place, greyed, showing their reset. Every attack
-// and ability has its own target; only Block turns the diamond into Head,
-// Left, Right, Legs. Out of reach, attacks show "can't reach" (greyed). A
-// Clash opens a full-screen CLASH prompt with the four directions.
+// Carousel page 1 (opens first): the weapon's four attacks, each on the side
+// it hits (Head up, Left left, Right right, Legs down). Page 2: Pray (up),
+// Item (left), Block (down). Later pages: abilities four at a time, each on
+// its side where free; spent abilities stay in place, greyed, showing their
+// reset. Every attack and ability has its own target; Block covers every
+// spot. Out of reach, attacks show "can't reach" (greyed). The enemy's name
+// tag shows its block-breaker's cooldown. A Clash opens a full-screen CLASH
+// prompt with the four directions.
 //
 // The caption is always neutral; tells (clue chips, reverse style) appear only
 // when a tell source gives one. Result lines show hits, misses, Clanks,
@@ -19,7 +20,7 @@ import { getEnemy } from '../data/enemies.js';
 import { ENEMY_ART } from '../data/enemyArt.js';
 import { getAbility } from '../data/abilities.js';
 import { TRAITS } from '../data/traits.js';
-import { availableActions } from '../engine/combat.js';
+import { availableActions, breakerStatus } from '../engine/combat.js';
 import { ATTRS } from '../engine/rules.js';
 import { statsFor, resultLines, HOLD_HELP } from './common.js';
 
@@ -29,8 +30,7 @@ const TARGET_LABEL = { head: 'Head', left: '‹ Left', right: 'Right ›', legs:
 const TARGET_ICON = { head: 'head', left: 'left', right: 'right', legs: 'legs' };
 const sum = (m) => ATTRS.reduce((s, k) => s + m[k], 0);
 
-// Page 1 (Pray, main attack, Block, Item), page 2 (the weapon's other three
-// attacks), then the abilities four at a time.
+// Page 1 (the four attacks), page 2 (Pray, Item, Block), then the abilities four at a time.
 export function pageCount(character) {
   return 2 + Math.ceil(character.abilities.filter(id => !getAbility(id).passive).length / 4);
 }
@@ -78,7 +78,8 @@ export function combatView(ctx) {
     topBar: { stats: statsFor(c), compass: { rose: true } },
     name: { text: e.name, kind: 'enemy', range: e.range,
             star: fortune.open && !clash ? { armed: ui.armed } : null,
-            foe: sum(cb.enemy.stamina) / sum(cb.enemy.totals) },
+            foe: sum(cb.enemy.stamina) / sum(cb.enemy.totals),
+            breaker: (() => { const b = breakerStatus(cb); return b && { text: b.readyIn ? `${b.name} ready in ${b.readyIn}` : `${b.name} ready`, ready: !b.readyIn }; })() },
     caption: cb.current.caption,
     speech: cb.exchange === 1 && !g.lines.length ? `“${e.line}”` : null,
     hint: fortune.open && !clash ? `★ ${fortune.hint}${ui.armed ? ' Armed: hold a choice.' : ''}` : null,
@@ -123,32 +124,22 @@ export function combatView(ctx) {
     return v;
   }
 
-  // Only Block asks where; every attack and ability has its own target.
+  // Every attack and ability has its own target; Block covers every spot.
   const acts = availableActions(c, cb);
-  if (ui.pending && ui.pending.action === 'block') {
-    v.diamond = {};
-    for (const d of DIRS) v.diamond[d] = { label: TARGET_LABEL[TARGET[d]], icon: TARGET_ICON[TARGET[d]], zone: TARGET[d], run: () => act.fight({ action: 'block', target: TARGET[d] }) };
-    v.center = { html: 'Block<br>where?' };
-    v.helper = HOLD_HELP();
-    if (v.enemy) { v.enemy.targeting = true; v.enemy.zoneRun = Object.fromEntries(DIRS.map(d => [TARGET[d], v.diamond[d].run])); }
-    return v;
-  }
-
   const n = pageCount(c);
   v.dots = { n, i: ui.page };
   v.diamond = {};
   if (ui.page === 0) {
+    // The weapon's four attacks, each on the side it hits.
+    for (const a of acts.attacks) v.diamond[DIR_OF[a.target]] = attackButton(a, act);
+    if (!acts.attacks.length) v.diamond.right = { label: 'Attack', sub: 'no weapon', icon: 'STR', enabled: false };
+  } else if (ui.page === 1) {
     const [pray, , block, item] = acts.page1;
-    const main = acts.attacks.find(a => a.main);
     v.diamond = {
       up: { label: 'Pray', sub: 'Faith', icon: 'FAI', enabled: pray.enabled, run: () => act.fight({ action: 'pray' }) },
-      right: main ? attackButton(main, act) : { label: 'Attack', sub: 'no weapon', icon: 'STR', enabled: false },
-      down: { label: 'Block', sub: 'Wisdom · where?', icon: 'block', enabled: block.enabled, run: () => act.pend({ action: 'block' }) },
+      down: { label: 'Block', sub: 'every side · Wisdom', icon: 'block', enabled: block.enabled, run: () => act.fight({ action: 'block' }) },
       left: { label: 'Item', sub: item.enabled ? `Draught ×${item.detail.split('×')[1]}` : 'none left', icon: 'item', enabled: item.enabled, run: () => act.fight({ action: 'item' }) },
     };
-  } else if (ui.page === 1) {
-    // The weapon's other three attacks, each on the side it hits.
-    for (const a of acts.attacks.filter(x => !x.main)) v.diamond[DIR_OF[a.target]] = attackButton(a, act);
   } else {
     // Abilities, four at a time, each on the side it hits where that side is free.
     const list = acts.abilities.slice((ui.page - 2) * 4, (ui.page - 1) * 4);

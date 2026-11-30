@@ -63,7 +63,7 @@ Fighter is the broad weapon combatant; Gladiator adapts through many weapons and
 
 ### Fighter (STR / STR)
 
-Every attack has its own target; only Block asks where (*Core Rules* → Combat).
+Every attack has its own target; Block asks no target and stops every normal attack that exchange (*Core Rules* → Combat). Wherever an ability below says “a correct Block”, read “a Block that stops an attack”.
 
 | Lvl | Ability | Speed | Target | Effect |
 | --- | --- | --- | --- | --- |
@@ -183,7 +183,7 @@ Guardian holds the line with Guards, pushes, and protection; Paladin adds holy h
 | 5 | → Lockdown | Fair | Pin two sides |
 | 4 | Spot Weakness | Swift | One enemy tell is always shown for the rest of the fight |
 | 4 | Unflinching | Swift | Immune to Fear, Provoke, and taunts for three exchanges |
-| 5 | Sentinel's Vigil | Fair | Mastery: for three exchanges every correct Block grants a free counterattack and every wrong Block still halves damage; afterward Exhausted |
+| 5 | Sentinel's Vigil | Fair | Mastery: for three exchanges every Block that stops an attack grants a free counterattack, and a Block broken by a block-breaker still halves its damage; afterward Exhausted |
 
 ## Ranger family
 

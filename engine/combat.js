@@ -42,7 +42,7 @@ import {
   computeHit, blockResult, applyDamage, damageCharacter, isDefeated, staminaOf,
   tellWorkChance, readingLead, tellLevelAfterNight, TELL_LEVEL, TELL_NAME,
   useAttribute, actionAttribute, isPredictable, tickCooldowns, restoreStamina,
-  lowestPool, lowestPoolWithRoom, applyCombatFatigue, wearItem, isBroken, missChance, inReach,
+  lowestPool, lowestPoolWithRoom, blockRefill, drinkDraught, applyCombatFatigue, wearItem, isBroken, missChance, inReach,
 } from './rules.js';
 import { createRng, pickDistinct } from './random.js';
 
@@ -87,6 +87,35 @@ export function counterStep(enemy, repeated) {
       action: 'attack', weapon: weapon.id, target: t, clash: t, advantage: true,
     })),
   };
+}
+
+// The enemy's block-breaker: a strong, unblockable attack with its own
+// cooldown (enemy.breaker). Used on exchange k, it is normally ready again on
+// k + 1 + cooldown; each exchange the player Blocks after Blocking the one
+// before takes one more off (never below ready).
+export function breakerStep(enemy) {
+  const b = enemy.breaker;
+  return {
+    id: 'breaker', when: 'breaker',
+    variants: [{ id: 'breaker-' + b.id, name: b.name, action: 'attack', weapon: b.weapon, target: b.target, clash: b.target,
+                 unblockable: true, bonus: b.bonus || 0, breaker: true }],
+  };
+}
+// How likely the enemy is to use its block-breaker now: only when it is ready,
+// and more likely the more the player has been Blocking.
+export function breakerChance(enemy, combat) {
+  const b = enemy.breaker;
+  if (!b || (combat.enemy.breakerCooldown || 0) > 0) return 0;
+  const h = combat.player.history;
+  const last = h.length >= 1 && h[h.length - 1].action === 'block';
+  const both = last && h.length >= 2 && h[h.length - 2].action === 'block';
+  return both ? b.chance.afterTwoBlocks : last ? b.chance.afterBlock : b.chance.base;
+}
+
+// For the enemy's name tag: { name, readyIn } (readyIn 0 = ready), or null.
+export function breakerStatus(combat) {
+  const b = getEnemy(combat.enemyId).breaker;
+  return b ? { name: b.name, readyIn: combat.enemy.breakerCooldown || 0 } : null;
 }
 
 // A blocking step (kind 'flinch' or 'guard'): the main move Blocks `target`;
@@ -157,6 +186,10 @@ export function stepOptions(combat) {
     }
     options = [{ step: guard, p: guardP }, ...out];
   }
+
+  // The block-breaker, when it is ready (more likely after the player Blocks).
+  const bp = breakerChance(enemy, combat);
+  if (bp > 0) options = [{ step: breakerStep(enemy), p: bp }, ...options.map(o => ({ step: o.step, p: o.p * (1 - bp) }))];
   return options.filter(o => o.p > 0);
 }
 
@@ -358,7 +391,7 @@ export function moveTell(level, move, rng) {
   const hit = move.action === 'attack' ? move.target : null;
   if (level >= 3) {
     const text = move.action === 'attack' ? `It's going for ${YOUR_PART[move.target]}.`
-      : move.action === 'block' ? `It will guard ${ENEMY_PART[move.target]} instead of striking.`
+      : move.action === 'block' ? 'It will block instead of striking.'
       : "It's about to throw back its head and howl.";
     return { level: 3, ruledOut: TARGETS.filter(t => t !== hit), attacking: move.action === 'attack',
              exact: { action: move.action, target: move.target || null }, text };
@@ -413,11 +446,12 @@ export function startCombat(character, enemyId, { seed = 1, timeOfDay = 'Morning
       enrageUsed: false,
       enraged: false,
       advantageNext: false,
+      breakerCooldown: 0,        // exchanges until its block-breaker is ready (0 = ready)
     },
     current: null,
     pendingClash: null,
     stats: { playerAttacks: 0, playerMisses: 0, enemyAttacks: 0, enemyMisses: 0, chanceMisses: 0, situationalMisses: 0,
-             clashWins: 0, clashLosses: 0 },
+             clashWins: 0, clashLosses: 0, playerBlocks: 0, blocksBroken: 0, breakers: 0, enemyBlocks: 0 },
     log: [`${enemy.name}: “${enemy.line}”`],
     outcome: null,
   };
@@ -541,7 +575,7 @@ export function submitAction(characterIn, combatIn, choice) {
     throw new Error('Unknown action: ' + action);
   }
   const isAttack = action === 'attack' || action === 'ability';
-  const targeted = isAttack || action === 'block';
+  const targeted = isAttack;                 // a Block covers every spot; it asks no target
   if (action === 'item' && draughtCount(c) === 0) throw new Error('No items left');
 
   const weapon = currentWeapon(c, P);
@@ -620,6 +654,7 @@ export function submitAction(characterIn, combatIn, choice) {
   //   { type: 'hit' | 'miss' | 'block', who: 'player' | 'enemy' (who acted), target, amount }
   //   { type: 'clank', target } · { type: 'clash' } · { type: 'clashResult', won }
   //   { type: 'enrage' } · { type: 'victory' } · { type: 'defeat' }
+  //   { type: 'refill', who, attr, amount } (a Block steadies the blocker)
   const events = [];
   const ctx = { c, cb, enemy, step, mv, ability, lines, rng, lucky, events };
 
@@ -662,7 +697,7 @@ export function submitAction(characterIn, combatIn, choice) {
         lucky,
         // What each side's attack would do if it wins the Clash.
         playerTarget: choice.target, playerAttackMod, pSpeed, eSpeed,
-        enemyTarget: mv.target, enemyWeapon: mv.weapon, enemyAttackMod,
+        enemyTarget: mv.target, enemyWeapon: mv.weapon, enemyAttackMod, enemyMove: mv,
       };
       cb.rngState = rng.getState();
       cb.log.push(...lines);
@@ -694,8 +729,8 @@ export function submitAction(characterIn, combatIn, choice) {
         lines.push('It howls at the moon. It is Enraged!');
         events.push({ type: 'enrage' });
       } else if (a.side === 'enemy' && !enemyDown) {
-        const staggered = resolveEnemy(ctx, { weaponId: mv.weapon, target: mv.target, enemyAttackMod,
-                                              playerBlocking: action === 'block' ? choice.target : null, playerBlockMod });
+        const staggered = resolveEnemy(ctx, { weaponId: mv.weapon, target: mv.target, enemyAttackMod, move: mv,
+                                              playerBlocking: action === 'block', playerBlockMod });
         if (staggered) for (const b of actors.slice(i + group.length)) if (b.side === 'player') canceled.add('player');
       }
     }
@@ -709,11 +744,31 @@ export function submitAction(characterIn, combatIn, choice) {
       weaponId: mv.action === 'attack' ? mv.weapon : enemy.weapons[0],
       target: mv.target || 'left',
       enemyAttackMod: null,
-      playerBlocking: action === 'block' ? choice.target : null,
-      playerBlockMod,
+      playerBlocking: action === 'block',
+      playerBlockMod, move: mv.action === 'attack' ? mv : null,
       free: true,     // the opening it was handed: it can't miss
     });
     playerGainsTNT(ctx.c, cb, 'offBalance', lines);
+  }
+
+  // Every Block steadies the blocker: 10% of its lowest bar's total (by share).
+  if (action === 'block' && !isDefeated(staminaOf(ctx.c))) {
+    cb.stats.playerBlocks += 1;
+    const totals = attrTotals(ctx.c);
+    const rf = blockRefill(staminaOf(ctx.c), totals);
+    if (rf.amount > 0) {
+      ctx.c = restoreStamina(ctx.c, rf.attr, rf.amount);
+      lines.push(`Blocking steadies you: +${rf.amount} ${rf.attr}.`);
+      events.push({ type: 'refill', who: 'player', attr: rf.attr, amount: rf.amount });
+    }
+  }
+  if (mv.action === 'block' && !isDefeated(E.stamina)) {
+    cb.stats.enemyBlocks += 1;
+    const rf = blockRefill(E.stamina, E.totals);
+    if (rf.amount > 0) {
+      E.stamina = { ...E.stamina, [rf.attr]: E.stamina[rf.attr] + rf.amount };
+      events.push({ type: 'refill', who: 'enemy', attr: rf.attr, amount: rf.amount });
+    }
   }
 
   return cleanup(ctx);
@@ -733,7 +788,7 @@ function resolvePlayer(ctx, o) {
       bonus: (o.attack && o.attack.damage) || 0,
     });
     let blocked = false;
-    if (!o.clashWin && mv.action === 'block' && mv.target === o.target) {
+    if (!o.clashWin && mv.action === 'block') {                // an enemy Block stops every attack
       const br = blockResult(dmg, o.enemyBlockMod);
       dmg = br.taken;
       blocked = true;
@@ -787,16 +842,14 @@ function resolvePlayer(ctx, o) {
   }
 
   if (o.action === 'item') {
-    const item = CONSUMABLES.herbalDraught;
-    // The lowest pool that has room to refill; +0 only when every pool is full.
-    const pool = lowestPoolWithRoom(ctx.c);
+    // Every bar +10% of its total (rounded up, at least 1), never above the total.
     const p = ctx.c.pack.find(x => x.itemId === 'herbalDraught');
     p.qty -= 1;
     if (p.qty <= 0) ctx.c.pack = ctx.c.pack.filter(x => x !== p);
-    if (!pool) { lines.push('You drink a herbal draught. +0: every bar is already full.'); return; }
-    const before = ctx.c.attrs[pool].stamina;
-    ctx.c = restoreStamina(ctx.c, pool, item.effect.amount * mult);
-    lines.push(`You drink a herbal draught. +${ctx.c.attrs[pool].stamina - before} ${pool}.`);
+    const d = drinkDraught(ctx.c, mult);
+    ctx.c = d.character;
+    const got = ATTRS.filter(k => d.gained[k]).map(k => `+${d.gained[k]} ${k}`);
+    lines.push(got.length ? `You drink a herbal draught. ${got.join(', ')}.` : 'You drink a herbal draught. +0: every bar is already full.');
   }
 }
 
@@ -867,16 +920,23 @@ function resolveEnemy(ctx, o) {
   });
   dmg += enemy.damageBonus || 0;
   if (E.enraged) dmg += 1;
+  const mv = o.move || {};
+  dmg += mv.bonus || 0;
 
   const verb = ENEMY_VERB[weapon.id] || 'hits';
-  if (o.playerBlocking === o.target) {
+  if (o.playerBlocking && mv.unblockable) {
+    cb.stats.blocksBroken += 1;
+    lines.push(`${mv.name || 'It'} breaks through your Block!`);
+  }
+  // A Block stops every normal attack, from any direction; unblockable ones get through.
+  if (o.playerBlocking && !mv.unblockable) {
     const br = blockResult(dmg, o.playerBlockMod);
     E.wasBlocked = true;
     const wid = ctx.c.gear.ready[cb.player.weaponIndex];
     if (wid) ctx.c.durability = wearItem(ctx.c.durability, wid);
     ctx.events.push({ type: 'block', who: 'player', target: o.target });
     if (br.taken === 0) {
-      lines.push(`You block its ${weapon.name.toLowerCase()} at ${YOUR_PART[o.target]}.`);
+      lines.push(`You block its ${weapon.name.toLowerCase()}.`);
       return false;
     }
     dmg = br.taken;
@@ -947,7 +1007,7 @@ export function submitClash(characterIn, combatIn, direction) {
     lines.push(`It wins the Clash (it went ${pc.enemyDir}).`);
     resolveEnemy(ctx, {
       weaponId: pc.enemyWeapon, target: pc.enemyTarget, enemyAttackMod: pc.enemyAttackMod,
-      playerBlocking: null, free: true,
+      playerBlocking: false, free: true, move: pc.enemyMove,
     });
     cb.enemy.advantageNext = true;
     lines.push('It has Advantage on its next attack.');
@@ -980,7 +1040,17 @@ function cleanup(ctx) {
   P.conditions = P.conditions.filter(x => x.until > k);
   E.conditions = E.conditions.filter(x => x.until > k);
 
-  // Pattern steps advance the loop; a counter or the howl leaves it where it was.
+  // The block-breaker's cooldown: set when used; one less each exchange, and one
+  // more off when the player Blocks two exchanges running (never below ready).
+  const breaker = enemy.breaker;
+  if (breaker) {
+    if (step.id === 'breaker') { E.breakerCooldown = breaker.cooldown + 1; cb.stats.breakers += 1; }
+    const h = P.history;
+    const twoBlocks = h.length >= 2 && h[h.length - 1].action === 'block' && h[h.length - 2].action === 'block';
+    E.breakerCooldown = Math.max(0, (E.breakerCooldown || 0) - 1 - (twoBlocks ? 1 : 0));
+  }
+
+  // Pattern steps advance the loop; a counter, the block-breaker, or the howl leaves it where it was.
   const loop = loopSteps(enemy);
   const idx = loop.findIndex(s => s.id === step.id);
   if (idx >= 0) E.loopIndex = (idx + 1) % loop.length;

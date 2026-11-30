@@ -10,7 +10,7 @@ The game is a text-first, four-option RPG for mobile (playable on desktop) in a 
 - **One Almighty God.** Lesser spiritual beings exist beneath Him, some loyal and some fallen, in the spirit of C.S. Lewis, Brian Godawa, and Michael Heiser. Miracles are prayers God answers, not spells a character owns.
 - **Giant-kin enemies** (the Nephilim idea) appear under a name still to be created.
 - **Information, not certainty:** attributes and traits improve the clues a player gets, never the correctness of their choice. The single exception is the Prophet's Foretell miracle.
-- **Enemies follow learnable patterns, with feints:** each enemy runs through a pattern of moves in order. At every step it usually makes the step's main move, but sometimes feints: it makes a different move instead. Enemies give no tells by default; the narrative describes them in neutral words that don't reveal the next move, so a player relies on knowing the pattern. Tells come only from a source (see **Tells**) and usually say what the enemy won't do. Enemies also Block: some pattern moves are Blocks, an enemy may flinch and Block the spot it was just hit hard, and it Blocks more readily where the player keeps striking. Repeating the same action at the same target two exchanges running draws a counter. Rare titled elites adapt to the player further.
+- **Enemies follow learnable patterns, with feints:** each enemy runs through a pattern of moves in order. At every step it usually makes the step's main move, but sometimes feints: it makes a different move instead. Enemies give no tells by default; the narrative describes them in neutral words that don't reveal the next move, so a player relies on knowing the pattern. Tells come only from a source (see **Tells**) and usually say what the enemy won't do. Enemies also Block: some pattern moves are Blocks, an enemy may flinch and Block after it was just hit hard, and it Blocks more readily when the player keeps striking one spot. A Block, the player's or an enemy's, stops every normal attack that exchange and steadies the blocker's lowest bar a little. Every enemy has a block-breaker, a strong unblockable attack on a cooldown, so Blocking is no safe stall. Repeating the same attack two exchanges running draws a counter. Rare titled elites adapt to the player further.
 
 ## Attributes, stamina, and Luck
 
@@ -331,8 +331,12 @@ Combat is simultaneous action with pauses: time stops, the player reads the enem
 - If a character has several sources, the strongest is used. **Dazed** blocks all tells.
 - A player who has learned an enemy's pattern can combine it with a reverse tell to make a good guess (if the pattern says legs or left, and the tell says "It's avoiding your legs," it's going left).
 - The character screen shows how well the character is reading the enemy right now: good, fair, or poor (how often their source works), or no tells.
-2. The player picks an action (Pray, one of the weapon's attacks, Block, Item, or an ability). Every attack and ability has its own target (Head, Left, Right, or Legs, always from the player's perspective): each weapon has four attacks, one per spot, differing in speed and damage, and the button says where it hits. Only Block asks where.
+2. The player picks an action (Pray, one of the weapon's attacks, Block, Item, or an ability). Every attack and ability has its own target (Head, Left, Right, or Legs, always from the player's perspective): each weapon has four attacks, one per spot, differing in speed and damage, and the button says where it hits. Block asks no target.
 3. Both actions resolve, faster first. A faster attack can stop a slower one only if it carries a trait, such as a Stagger; the slower action takes a disadvantage.
+
+**Block:** stops every normal attack that exchange, from any direction; attacks and abilities marked unblockable still get through. Every Block steadies the blocker: it refills 10% of the total of their lowest bar (by share of its total), rounded up, at least 1, even when Blocking several exchanges running. Enemy Blocks work the same way.
+
+**Block-breaker:** every enemy has one strong, unblockable attack with a cooldown (3 exchanges in the slice: used on exchange 0, it is ready again on exchange 4). Each exchange the player Blocks right after Blocking takes one more exchange off its cooldown (never below ready), and the enemy is more likely to use it when it is ready and the player has been Blocking. Its cooldown shows on the enemy's name tag. Blocking doesn't draw a counter; the block-breaker is its cost.
 
 **Pray:** gain one random combat TPT, or two if the enemy didn't attack or use an offensive item or ability that exchange.
 
@@ -415,10 +419,10 @@ The screen is a tall vertical diamond of four choices under a text-and-pixel-art
 
 **Carousel**
 
-- Page 1 is always Pray (up), the weapon's main attack (right), Block (down), Item (left); page 2 holds the weapon's other three attacks, each on the side it hits; every combat-usable ability (class, racial, occupation) fills later pages, four at a time, each on the side it hits where free, and the loop returns to page 1.
+- Page 1 (it opens first) is the weapon's four attacks, each on the side it hits (Head up, Left left, Right right, Legs down); page 2 is Pray (up), Item (left), Block (down); every combat-usable ability (class, racial, occupation) fills later pages, four at a time, each on the side it hits where free, and the loop returns to page 1.
 - New abilities are added to the next open slot; outside combat, the player can rearrange them.
 - Spent abilities stay in place, grayed out with their reset condition, so positions never shift.
-- After choosing Attack or Block, the diamond becomes Head, Left, Right, Legs. A choice commits only after a half-second hold, which prevents accidental taps and double clicks; letting go early cancels, and swipe down backs out. For a lucky attempt, tap the glowing Fortune star to arm it, then hold the action.
+- A choice commits only after a half-second hold, which prevents accidental taps and double clicks; letting go early cancels, and swipe down backs out. For a lucky attempt, tap the glowing Fortune star to arm it, then hold the action.
 
 **Style:** four colors only: black background, white text and pixel graphics, light always falls from the upper left, so white highlights sit on top and left edges and a sky blue (#5BC8F5) shadow falls to the lower right of outlines, icons, and objects (never text), and red for danger and heat: enemy names and eyes, blood, fire, torches, and the setting sun. The map is the one place with more detail, in the spirit of old DOS and roguelike maps.
 

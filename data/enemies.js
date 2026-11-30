@@ -25,6 +25,12 @@
 //   guard  – when the player attacks the same spot in 2 of their last 3
 //            exchanges: with guardChance, it Blocks that spot (or feints an attack).
 //
+// breaker: the enemy's block-breaker, a strong (bonus damage) unblockable
+//   attack. cooldown: exchanges it is unavailable after use (used on exchange
+//   k, ready again on k + 1 + cooldown; each exchange the player Blocks after
+//   Blocking the one before takes one more off). chance: how likely it is used
+//   when ready – normally, after one Block, after two Blocks running.
+//
 // luck is the enemy's Luck for the miss chance (engine/rules.js → missChance).
 // shifts: true on a move means the enemy changes position as it acts; an
 // attack at it that isn't faster than that move misses.
@@ -42,9 +48,9 @@ export const ENEMIES = {
     art: 'werewolf',
     range: 'Close',
     line: 'Grrrhh…',
-    attrs: { STR: 7, AGI: 6, WIS: 3, FAI: 2 },
+    attrs: { STR: 7, AGI: 5, WIS: 2, FAI: 2 },
     damageBonus: 0,
-    feintChance: 0.2,
+    feintChance: 0.1,
     luck: 6,
     clashHabit: 0.9,
     neutralCaptions: [
@@ -54,9 +60,11 @@ export const ENEMIES = {
       'It sways, claws flexing.',
     ],
     hardHit: 3,
-    flinchChance: 0.7,
-    guardChance: 0.6,
+    flinchChance: 0.1,
+    guardChance: 0.4,
     weapons: ['claws', 'bite'],
+    breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3,
+               chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },
     armor: { head: null, body: null, legs: null },
     resist: {},
     weak: {},
@@ -100,11 +108,11 @@ export const ENEMIES = {
     art: 'barrow-knight',
     range: 'Approach',
     line: 'Turn back.',
-    attrs: { STR: 5, AGI: 4, WIS: 3, FAI: 3 },
+    attrs: { STR: 5, AGI: 3, WIS: 2, FAI: 3 },
     damageBonus: 1,
     feintChance: 0.25,
     luck: 6,
-    clashHabit: 0.5,
+    clashHabit: 0.7,
     neutralCaptions: [
       'The knight stands still, blade ready.',
       'Its visor gives nothing away.',
@@ -112,34 +120,35 @@ export const ENEMIES = {
       'Dust drifts down around it.',
     ],
     hardHit: 3,
-    flinchChance: 0.3,
+    flinchChance: 0.1,
     guardChance: 0.2,
     weapons: ['greatsword', 'shield'],
+    breaker: { id: 'shieldBash', name: 'Shield Bash', weapon: 'shield', target: 'left', bonus: 1, cooldown: 3,
+               chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },
     armor: { head: 'Medium', body: 'Light', legs: 'Light' },
     resist: {},
     weak: { FAI: 2 },
     flinch: { feints: [{ action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' }] },
     guard: { feints: [{ action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' }] },
     pattern: [
-      // It opens with its shield. Shield Bash: faster and lighter than the
-      // greatsword, and hard (it can Clank).
+      // Its Shield Bash (Left, Fair, hard: it can Clank) is its block-breaker, not a pattern move.
       { id: 'k1', when: 'default', variants: [
-        { id: 'k1-left', action: 'attack', weapon: 'shield', target: 'left', clash: 'left' },
         { id: 'k1-head', action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' },
+        { id: 'k1-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
       ] },
       { id: 'k2', when: 'default', variants: [
-        { id: 'k2-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
         { id: 'k2-right', action: 'attack', weapon: 'greatsword', target: 'right', clash: 'left' },
+        { id: 'k2-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
       ] },
-      // After it is Blocked it guards its legs (or, as its feint, strikes back low).
+      // After it is Blocked it guards (or, as its feint, strikes back low).
       { id: 'k3', when: 'afterBlocked', variants: [
         { id: 'k3-block', action: 'block', target: 'legs' },
         { id: 'k3-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
       ] },
-      // The trick: after two low or side blows, the fourth comes down on your head.
+      // The trick: every fourth swing goes for your legs, where the first comes down on your head.
       { id: 'k4', when: 'default', variants: [
-        { id: 'k4-head', action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' },
         { id: 'k4-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
+        { id: 'k4-head', action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' },
       ] },
     ],
     fortuneHints: [

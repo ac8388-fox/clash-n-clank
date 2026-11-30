@@ -319,6 +319,38 @@ export function lowestPool(character) {
   return best;
 }
 
+// A Block refills the lowest bar by percentage: 10% of that bar's total,
+// rounded up, at least 1, never above the total. stamina and totals are
+// maps {STR, AGI, WIS, FAI}. Returns { attr, amount } (amount 0 if it is full).
+export const BLOCK_REFILL = 0.1;
+export function blockRefill(stamina, totals) {
+  let best = null;
+  for (const k of ATTRS) {
+    if (totals[k] <= 0) continue;
+    if (best === null || stamina[k] / totals[k] < stamina[best] / totals[best]) best = k;
+  }
+  if (!best) return { attr: null, amount: 0 };
+  const add = Math.max(1, Math.ceil(totals[best] * BLOCK_REFILL));
+  return { attr: best, amount: Math.max(0, Math.min(add, totals[best] - stamina[best])) };
+}
+
+// The herbal draught refills every bar by 10% of that bar's total, rounded up
+// (at least 1 each), never above the total. Returns { character, gained: {attr: n} }.
+export const DRAUGHT_REFILL = 0.1;
+export function drinkDraught(character, times = 1) {
+  const c = clone(character);
+  const gained = {};
+  for (const k of ATTRS) {
+    const total = attrTotal(c, k);
+    if (total <= 0) continue;
+    const add = Math.max(1, Math.ceil(total * DRAUGHT_REFILL)) * times;
+    const before = c.attrs[k].stamina;
+    c.attrs[k].stamina = Math.min(total, before + add);
+    if (c.attrs[k].stamina > before) gained[k] = c.attrs[k].stamina - before;
+  }
+  return { character: c, gained };
+}
+
 // The lowest pool that has room to refill (stamina below a total above 0),
 // for the herbal draught. null when every pool is full.
 export function lowestPoolWithRoom(character) {
@@ -364,10 +396,13 @@ export function tickCooldowns(cooldowns) {
 
 // Predictable: the same action at the same target two exchanges running.
 // history is a list of { action, target } with the newest last.
+// Blocking is left out: its cost is that the enemy's block-breaker comes
+// round sooner (engine/combat.js → breaker cooldown).
 export function isPredictable(history) {
   if (history.length < 2) return false;
   const a = history[history.length - 1];
   const b = history[history.length - 2];
+  if (a.action === 'block') return false;
   return a.action === b.action && (a.target || null) === (b.target || null);
 }
 

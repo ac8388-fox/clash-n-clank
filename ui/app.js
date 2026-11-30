@@ -137,7 +137,6 @@ const act = {
     if (!rested) say(['You break camp.']);
     arrive(arrival(g.world), rested);
   },
-  pend(choice) { ui.pending = choice; },
   fight(choice) {
     const lucky = ui.armed && g.combat.current.fortune.open && choice.action !== 'block';
     let r;
@@ -261,7 +260,6 @@ function toggleLucky() {
 function back() {
   if (ui.overlay) { ui.overlay = null; draw(); return; }
   if (!g) return;
-  if (g.screen === 'combat' && ui.pending) { ui.pending = null; draw(); return; }
   if (g.screen === 'creation') {
     const order = ['race', 'lucky', 'occupation', 'ability', 'name'];
     const i = order.indexOf(g.creation.step);

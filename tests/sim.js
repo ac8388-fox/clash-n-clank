@@ -77,7 +77,7 @@ export function allChoices(character, combat) {
   const out = [{ action: 'pray' }];
   if (acts.page1[3].enabled) out.push({ action: 'item' });
   for (const a of acts.attacks) if (a.enabled) out.push({ action: 'attack', attackId: a.id, target: a.target });
-  for (const t of TARGETS) out.push({ action: 'block', target: t });
+  out.push({ action: 'block' });
   for (const a of acts.abilities) if (a.enabled) out.push({ action: 'ability', abilityId: a.id, target: a.target });
   return out;
 }
@@ -131,6 +131,8 @@ function edges(character, combat) {
   if (combat.player.conditions.some(x => x.id === 'offBalance')) s -= 1;
   if (combat.enemy.conditions.some(x => x.id === 'offBalance')) s += 1;
   if (combat.enemy.advantageNext) s -= 1;
+  // Its block-breaker being ready is a threat (Blocking twice running brings it round sooner).
+  if (getEnemy(combat.enemyId).breaker && (combat.enemy.breakerCooldown || 0) === 0) s -= 0.5;
   // Blessings: Focused (tells for a few exchanges) is worth the most.
   for (const t of character.traits.filter(t => t.kind === 'TPT')) s += TPT_VALUE[t.id] ?? 0.75;
   s += 1.5 * weaponQuality(character, combat);
@@ -180,39 +182,44 @@ export const learnedClash = (combat) => {
 };
 
 // A player pressing buttons at random. Like a person mashing, it mostly presses
-// whatever is on the page in front of it: page 1 (Pray, the main attack, Block,
-// Item) 70% of the time, page 2 (the other three attacks) 20%, the abilities
-// page 10%; then any enabled button there at random (Block at a random spot).
+// whatever is on the page in front of it: page 1 (the four attacks) 70% of the
+// time, page 2 (Pray, Item, Block) 20%, the abilities page 10%; then any
+// enabled button there at random.
 export function randomPolicy(rng) {
   return (character, combat) => {
     const acts = availableActions(character, combat);
-    const page1 = [{ action: 'pray' }, { action: 'block' }];
-    if (acts.page1[1].enabled) page1.push({ action: 'attack', attackId: acts.page1[1].attack.id });
-    if (acts.page1[3].enabled) page1.push({ action: 'item' });
-    const page2 = acts.attacks.filter(a => a.enabled && !a.main).map(a => ({ action: 'attack', attackId: a.id }));
+    // Page 1: the weapon's four attacks; page 2: Pray, Item, Block; page 3: abilities.
+    const page1 = acts.attacks.filter(a => a.enabled).map(a => ({ action: 'attack', attackId: a.id }));
+    const page2 = [{ action: 'pray' }, { action: 'block' }];
+    if (acts.page1[3].enabled) page2.push({ action: 'item' });
     const page3 = acts.abilities.filter(a => a.enabled).map(a => ({ action: 'ability', abilityId: a.id }));
     const r = rng.next();
-    const page = r < 0.7 || (!page2.length && !page3.length) ? page1 : (r < 0.9 && page2.length) || !page3.length ? page2 : page3;
-    const ch = { ...page[Math.floor(rng.next() * page.length)] };
-    if (ch.action === 'block') ch.target = TARGETS[Math.floor(rng.next() * 4)];
-    return ch;
+    let page = r < 0.7 ? page1 : r < 0.9 ? page2 : page3;
+    if (!page.length) page = page1.length ? page1 : page2;
+    return { ...page[Math.floor(rng.next() * page.length)] };
   };
 }
 
 // ---- What a player sees of the enemy's move ----------------------------------------------------
-// An attack shows (it lands, is Blocked, or misses), as weapon and spot. A Block
-// only shows if you attacked into it. Anything else looks quiet.
+// An attack shows (it lands, is Blocked, or misses), as weapon and spot; the
+// block-breaker shows by name. A Block shows if you attacked into it (it stops
+// every attack). Anything else looks quiet.
 export function seenMove(combatBefore, choice) {
   const v = combatBefore.current.step.variants.find(x => x.id === combatBefore.current.variantId);
+  if (v.breaker) return 'brk';
   if (v.action === 'attack') return `atk:${v.weapon}:${v.target}`;
-  if (v.action === 'block' && (choice.action === 'attack' || choice.action === 'ability') && choice.target === v.target) return `blk:${v.target}`;
+  if (v.action === 'block' && (choice.action === 'attack' || choice.action === 'ability')) return 'blk';
   return 'quiet';
 }
 // A pretend enemy move for imagining an exchange.
 function moveFromKey(key, enemy) {
   const [kind, a, b] = key.split(':');
   if (kind === 'atk') return { id: 'sim-' + key, action: 'attack', weapon: a, target: b, clash: b };
-  if (kind === 'blk') return { id: 'sim-' + key, action: 'block', target: a };
+  if (kind === 'blk') return { id: 'sim-' + key, action: 'block', target: 'head' };
+  if (kind === 'brk' && enemy.breaker) {
+    const br = enemy.breaker;
+    return { id: 'sim-brk', name: br.name, action: 'attack', weapon: br.weapon, target: br.target, clash: br.target, unblockable: true, bonus: br.bonus || 0, breaker: true };
+  }
   return null;
 }
 function imagine(combat, move) {
@@ -240,9 +247,10 @@ export function attentivePlayer(rng, { best = 0.75 } = {}) {
     const w = {};
     const add = (k, x) => { w[k] = (w[k] || 0) + x; };
     for (const wp of enemy.weapons) for (const t of TARGETS) add(`atk:${wp}:${t}`, 0.15);
-    for (const t of TARGETS) add(`blk:${t}`, 0.05);
-    for (const [k, n] of Object.entries(seen)) if (k !== 'quiet') add(k, 0.5 * n);
-    if (last && after[last]) for (const [k, n] of Object.entries(after[last])) if (k !== 'quiet') add(k, 2 * n);
+    add('blk', 0.2);
+    const skip = (k) => k === 'quiet' || k === 'brk';     // the block-breaker is judged from its name tag instead
+    for (const [k, n] of Object.entries(seen)) if (!skip(k)) add(k, 0.5 * n);
+    if (last && after[last]) for (const [k, n] of Object.entries(after[last])) if (!skip(k)) add(k, 2 * n);
     let bestL = 0, bestFit = 0;
     for (const L of [2, 3, 4, 5]) { const f = cycleFit(L); if (f > bestFit) { bestFit = f; bestL = L; } }
     if (bestL) for (let k = 1; k <= 3; k++) {
@@ -258,7 +266,18 @@ export function attentivePlayer(rng, { best = 0.75 } = {}) {
     list.sort((a, b) => b.p - a.p);
     const top = list.slice(0, 6);
     const sum = top.reduce((s, x) => s + x.p, 0);
-    return top.map(x => ({ m: x.m, p: x.p / sum }));
+    const out = top.map(x => ({ m: x.m, p: x.p / sum }));
+    // The name tag shows when the block-breaker is ready; it knows the enemy
+    // favours it after you Block, so it expects it more the more you have Blocked.
+    const br = moveFromKey('brk', enemy);
+    if (br && (combat.enemy.breakerCooldown || 0) === 0 && fitsTell(br, tell)) {
+      const h = combat.player.history;
+      const blocks = (h.at(-1) || {}).action === 'block' ? ((h.at(-2) || {}).action === 'block' ? 2 : 1) : 0;
+      const q = [0.2, 0.5, 0.8][blocks];
+      for (const x of out) x.p *= 1 - q;
+      out.push({ m: br, p: q });
+    }
+    return out;
   }
   return {
     choose(character, combat) {
@@ -310,7 +329,7 @@ export function newPlayer(rng) {
         const a = main && rng.next() < 0.5 ? main : attacks[Math.floor(rng.next() * attacks.length)];
         if (a) return { action: 'attack', attackId: a.id };
       }
-      if (r < 0.87) return { action: 'block', target: lastHitAt && rng.next() < 0.5 ? lastHitAt : TARGETS[Math.floor(rng.next() * 4)] };
+      if (r < 0.87) return { action: 'block' };
       return { action: 'pray' };
     },
     observe(combatBefore) {

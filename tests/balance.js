@@ -42,6 +42,10 @@ export function summarize(res) {
     clashWinShare: (st.clashWins || 0) / Math.max(1, (st.clashWins || 0) + (st.clashLosses || 0)),
     tellRate: (st.tells || 0) / st.exchanges, focusedRate: (st.focusedExchanges || 0) / st.exchanges,
     prayRate: (st.prays || 0) / st.exchanges,
+    blockRate: (st.playerBlocks || 0) / st.exchanges,                         // share of exchanges you Block
+    brokenShare: (st.blocksBroken || 0) / Math.max(1, st.playerBlocks || 0),  // Blocks the block-breaker got through
+    breakers: (st.breakers || 0) / n,                                         // block-breakers used per fight
+    enemyBlockRate: (st.enemyBlocks || 0) / st.exchanges,
   };
 }
 
@@ -52,7 +56,8 @@ function run(enemyId, label, make, quiet = false) {
   if (!quiet) console.log(`${enemyId.padEnd(13)} ${label.padEnd(26)} wins ${pct(s.winRate).padStart(6)} | keep ${pct(s.leftMedian)} ` +
     `(${pct(s.leftQ1)}–${pct(s.leftQ3)}) | scrapes ${pct(s.scrape)}, flawless ${pct(s.flawless)} ` +
     `| ${s.avgLen.toFixed(1)} exchanges (${s.lenQ1}–${s.lenQ3}) | misses ${pct(s.missRate)} ` +
-    `| tells ${pct(s.tellRate)}, prays ${pct(s.prayRate)}, blocks ${pct(s.enemyBlocks)}, Clanks ${s.clanks.toFixed(2)}, Clashes ${s.clashes.toFixed(2)} (you win ${pct(s.clashWinShare)})`);
+    `| you Block ${pct(s.blockRate)} (broken ${pct(s.brokenShare)}), block-breakers ${s.breakers.toFixed(2)}/fight ` +
+    `| tells ${pct(s.tellRate)}, prays ${pct(s.prayRate)}, it Blocks ${pct(s.enemyBlocks)}, Clanks ${s.clanks.toFixed(2)}, Clashes ${s.clashes.toFixed(2)} (you win ${pct(s.clashWinShare)})`);
   return s;
 }
 

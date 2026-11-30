@@ -13,6 +13,7 @@ import * as S from '../engine/state.js';
 import { ENEMIES } from '../data/enemies.js';
 import { ARMOR } from '../data/items.js';
 import { ABILITIES } from '../data/abilities.js';
+import * as R from '../engine/rules.js';
 import { practiceFighter, simulateFight, learnedPolicy, learnedClash, randomPolicy, randomClash, createRng } from './sim.js';
 import { summarize, measure } from './balance.js';
 
@@ -30,7 +31,14 @@ function usualClashes(fn) {
   Object.values(ENEMIES).forEach(e => { e.clashHabit = 1; });
   try { return fn(); } finally { Object.values(ENEMIES).forEach((e, i) => { e.clashHabit = saved[i]; }); }
 }
-const test = (name, fn) => baseTest(name, () => noChanceMisses(() => usualClashes(fn)));
+// The block-breaker is switched off in most tests, so patterns run exactly; its
+// own tests switch it on.
+function noBreakers(fn) {
+  const saved = Object.values(ENEMIES).map(e => e.breaker && e.breaker.chance);
+  Object.values(ENEMIES).forEach(e => { if (e.breaker) e.breaker.chance = { base: 0, afterBlock: 0, afterTwoBlocks: 0 }; });
+  try { return fn(); } finally { Object.values(ENEMIES).forEach((e, i) => { if (e.breaker) e.breaker.chance = saved[i]; }); }
+}
+const test = (name, fn) => baseTest(name, () => noChanceMisses(() => usualClashes(() => noBreakers(fn))));
 const missTest = baseTest;
 
 const WOLF = ENEMIES.werewolf.attrs;     // { STR: 7, AGI: 7, WIS: 3, FAI: 2 }
@@ -159,8 +167,8 @@ test('Tells: only an exact source names the move', () => tellsAlways(() => withS
     seen.add(t.text);
   }
   ok([...seen].some(x => x.startsWith("It's going for ")), [...seen].join(' / '));
-  // A Block (the knight guarding its legs after it is Blocked) is named too.
-  eq(C.moveTell(3, { action: 'block', target: 'legs' }, createRng(1)).text, 'It will guard its legs instead of striking.');
+  // A Block (the knight guarding after it is Blocked) is named too.
+  eq(C.moveTell(3, { action: 'block', target: 'legs' }, createRng(1)).text, 'It will block instead of striking.');
 })));
 test('Tells: the strongest source a fighter has is the one used', () => withSource('narrow', () => {
   const c = focusedFighter();
@@ -272,19 +280,32 @@ test('Feints: chosen by the seeded random function (same seed, same choice)', ()
   }
   eq(a, b);
 });
-test('Feints: when it feints left instead of clawing your legs, Block → Legs fails and Block → Left works', () => {
-  const s = force(fight(), 'w1-left');
-  const legs = act(s, { action: 'block', target: 'legs' });
-  eq(legs.c.attrs.AGI.stamina, 6 - CLAW);
-  const left = act(s, { action: 'block', target: 'left' });
-  eq(staminaOf(left.c), staminaOf(s.c));
+test('Block stops every normal attack, from any side: its main move and its feint alike', () => {
+  for (const v of ['w1-legs', 'w1-left']) {
+    const s = force(fight(), v);
+    const r = act(s, { action: 'block' });
+    eq(staminaOf(r.c), staminaOf(s.c), v);
+    ok(r.lines.some(l => l.startsWith('You block its claws')), r.lines.join(' | '));
+  }
+});
+test('Block asks no target, and every Block refills the lowest bar (by share) by 10% of its total, at least 1', () => {
+  const s = force(fight(), 'w1-legs');
+  s.c.attrs.WIS.stamina = 2; s.c.attrs.FAI.stamina = 4;          // WIS 2/6 is the lowest share
+  const r = act(s, { action: 'block' });
+  eq(r.c.attrs.WIS.stamina, 3, '+10% of 6, rounded up');
+  ok(r.lines.some(l => l === 'Blocking steadies you: +1 WIS.'), r.lines.join(' | '));
+  const again = act(r, { action: 'block' });                     // blocking again still refills
+  eq(again.c.attrs.WIS.stamina, 4);
+  eq(R.blockRefill({ STR: 20, AGI: 1, WIS: 5, FAI: 5 }, { STR: 20, AGI: 1, WIS: 10, FAI: 10 }), { attr: 'WIS', amount: 1 }, 'a full small bar is not the lowest share');
+  eq(R.blockRefill({ STR: 2, AGI: 6, WIS: 6, FAI: 6 }, { STR: 25, AGI: 6, WIS: 6, FAI: 6 }), { attr: 'STR', amount: 3 }, '10% of 25, rounded up');
+  eq(R.blockRefill({ STR: 8, AGI: 6, WIS: 6, FAI: 6 }, { STR: 8, AGI: 6, WIS: 6, FAI: 6 }).amount, 0, 'nothing to refill when full');
 });
 
 // --- Pattern -------------------------------------------------------------------------
 
 test('Pattern: steps loop 1, 2, 3, 4, 1 when nothing is Blocked', () => {
   let s = fight(); const seen = [step(s)];
-  const moves = [{ action: 'pray' }, { action: 'block', target: 'left' }];
+  const moves = [{ action: 'pray' }, { action: 'attack', attackId: 'backhand' }];   // nothing of its Blocked
   for (let i = 0; i < 4; i++) { s = act(s, moves[i % 2]); seen.push(step(s)); }
   eq(seen, ['w1', 'w2', 'w3', 'w4', 'w1']);
 });
@@ -306,23 +327,23 @@ test('Blocking step 2 does not loop step 2 forever: it moves on to step 3', () =
   s = act(s, { action: 'block', target: 'head' });
   eq(step(s), 'w3');
 });
-test('Phone check: when it circles to your right (main action), Block → Right stops the hit', () => {
+test('Phone check: when it circles to your right (main action), Block stops the hit', () => {
   let s = act(fight(), { action: 'pray' });
-  s = act(s, { action: 'block', target: 'left' });
-  eq(step(s), 'w3');
-  const r = act(s, { action: 'block', target: 'right' });
-  eq(staminaOf(r.c), staminaOf(s.c));
+  s = act(s, { action: 'attack', attackId: 'backhand' });
+  eq(step(s), 'w3'); eq(C.moveFor(s.cb).target, 'right');
+  const r = act(s, { action: 'block' });
+  ok(totalStamina(r.c) >= totalStamina(s.c), 'no hit lands'); ok(r.lines.some(l => l.startsWith('You block its claws')), r.lines.join(' | '));
 });
 test('Phone check: the crouching trick (main action) bites your Head, not your legs', () => {
   let s = fight();
-  for (const m of [{ action: 'pray' }, { action: 'block', target: 'left' }, { action: 'pray' }]) s = act(s, m);
+  for (const m of [{ action: 'pray' }, { action: 'attack', attackId: 'backhand' }, { action: 'pray' }]) s = act(s, m);
   eq(step(s), 'w4');
-  ok(totalStamina(act(s, { action: 'block', target: 'legs' }).c) < totalStamina(s.c), 'blocking legs fails');
-  eq(staminaOf(act(s, { action: 'block', target: 'head' }).c), staminaOf(s.c));
+  eq(C.moveFor(s.cb).weapon, 'bite'); eq(C.moveFor(s.cb).target, 'head');
+  ok(totalStamina(act(s, { action: 'block' }).c) >= totalStamina(s.c), 'a Block stops it');
 });
 test('Below half stamina: it howls at the moon, becomes Enraged, once only', () => {
   let s = fight();
-  s.cb.enemy.stamina = { STR: 2, AGI: 2, WIS: 2, FAI: 2 };
+  s.cb.enemy.stamina = { STR: 1, AGI: 1, WIS: 1, FAI: 1 };       // well under half
   s.cb = C.beginExchange(s.c, s.cb); force(s);
   eq(step(s), 'w5');
   s = act(s, { action: 'pray' });
@@ -338,18 +359,21 @@ test('Enraged: its attacks deal 1 more damage (and it hides more often: see Hidi
 
 // --- Enemy blocks ---------------------------------------------------------------------------
 
-test('Enemy Block: a Block on the spot you attack stops your hit; another spot still lands', () => {
+test('Enemy Block: it stops every attack that exchange, wherever it lands, and refills its lowest bar', () => {
   let s = act(fight(), { action: 'pray' }, null);     // to w2
-  s = force(s, 'w2-guard');                           // its feint: Block → Head
-  eq(act(s, { action: 'attack', target: 'head' }).cb.enemy.stamina, s.cb.enemy.stamina);
-  ok(act(s, { action: 'attack', target: 'legs' }).cb.enemy.stamina.STR < s.cb.enemy.stamina.STR, 'legs hit');
+  s = force(s, 'w2-guard');                           // its feint: Block
+  s.cb.enemy.stamina = { ...s.cb.enemy.stamina, FAI: 0 };
+  for (const a of ['thrust', 'lowCut', 'slash', 'backhand']) {
+    const r = act(s, { action: 'attack', attackId: a });
+    eq(r.cb.enemy.stamina, { ...s.cb.enemy.stamina, FAI: 1 }, a + ': stopped; +10% of its FAI 2, rounded up');
+  }
 });
 test('Enemy Block: a tell source can show a Block coming, so you can attack somewhere else', () => tellsAlways(() => withSource('exact', () => {
   let s = act(fight(), { action: 'pray' }, 'w2-guard');
   s.cb = C.beginExchange(s.c, { ...s.cb, exchange: s.cb.exchange - 1, player: { ...s.cb.player, history: [] }, enemy: { ...s.cb.enemy, loopIndex: 1, lastStepId: null } });
   s = force(s, 'w2-guard');
   const t = C.moveTell(3, C.moveFor(s.cb), { next: () => 0 });
-  eq(t.text, 'It will guard its head instead of striking.');
+  eq(t.text, 'It will block instead of striking.');
 })));
 test('Enemy Block: while it blocks it isn’t attacking, so Pray gives two blessings', () => {
   const s = force(act(fight(), { action: 'pray' }), 'w2-guard');
@@ -359,6 +383,7 @@ test('Enemy Block: while it blocks it isn’t attacking, so Pray gives two bless
 test('Enemy Block: when it is Off-Balance its Block only halves your hit', () => {
   const s = plain(force(act(fight(), { action: 'pray' }), 'w2-guard'));
   s.cb.enemy.conditions.push({ id: 'offBalance', until: s.cb.exchange });
+  s.cb.enemy.stamina = { ...s.cb.enemy.stamina, FAI: 0 };       // its Block's refill goes to FAI
   // Thrust (the sword's head attack) hits 1 less: 2, halved up to 1.
   eq(act(s, { action: 'attack', target: 'head' }).cb.enemy.stamina.STR, WOLF.STR - 1, 'Thrust 2, halved up to 1');
 });
@@ -452,7 +477,7 @@ missTest('A chance miss shows clearly in the result line, for you and for the en
 test('Situational miss: attacking while Off-Balance always misses, for enemies too', () => {
   const s = plain(act(fight(), { action: 'pray' }));
   s.cb.enemy.conditions.push({ id: 'offBalance', until: s.cb.exchange });
-  const r = act(s, { action: 'block', target: 'right' });   // its bite (Head) would land
+  const r = act(s, { action: 'pray' });                     // its bite (Head) would land
   eq(staminaOf(r.c), staminaOf(s.c));
   ok(r.lines.some(l => l.startsWith('Off-Balance, its bite misses')), r.lines.join(' | '));
 });
@@ -512,12 +537,11 @@ test('Repetition: the counter is a fast attack with Advantage', () => {
   eq(totalStamina(s.c) - totalStamina(r.c), adv(CLAW_BASE, WB));
   ok(r.lines.some(l => l.includes('claws')), 'uses its fastest weapon');
 });
-test('Repetition: after repeated Blocks, the counter never aims at the guarded target', () => {
-  let s = act(fight(), { action: 'block', target: 'head' });
-  s = act(s, { action: 'block', target: 'head' });
-  eq(step(s), 'counter');
-  ok(!C.stepFor(s.cb).variants.some(v => v.target === 'head'), 'head is never the target');
-  eq(C.stepFor(s.cb).variants.length, 3);
+test('Repetition: Blocking twice running draws no counter (its cost is the block-breaker coming round sooner)', () => {
+  let s = act(fight(), { action: 'block' });
+  s = act(s, { action: 'block' });
+  ok(step(s) !== 'counter', step(s));
+  ok(!R.isPredictable([{ action: 'block', target: null }, { action: 'block', target: null }]));
 });
 test('Repetition: praying twice running also draws a counter', () => {
   let s = act(fight(), { action: 'pray' });
@@ -533,7 +557,7 @@ test('Repetition: a counter does not move the pattern on; the loop resumes where
   let s = act(fight(), { action: 'attack', target: 'left' });  // w1 → w2
   s = act(s, { action: 'attack', target: 'left' });            // w2 → counter
   eq(step(s), 'counter');
-  s = act(s, { action: 'block', target: 'right' });            // counter → w3
+  s = act(s, { action: 'pray' });                              // counter → w3
   eq(step(s), 'w3');
 });
 
@@ -615,8 +639,16 @@ test('Sword vs claws on the same spot: Clash (Fair and Swift are one step apart)
   const r = C.submitAction(fight().c, fight().cb, { action: 'attack', target: 'legs' });   // w1: claws → Legs
   ok(r.combat.pendingClash, 'Clash');
 });
+// A knight fight that opens with its block-breaker (Shield Bash → Left).
+function knightBreakerNow() {
+  const saved = ENEMIES.barrowKnight.breaker.chance;
+  ENEMIES.barrowKnight.breaker.chance = { base: 1, afterBlock: 1, afterTwoBlocks: 1 };
+  try { const c = practiceFighter(); return { c, cb: C.startCombat(c, 'barrowKnight', { seed: 1 }) }; }
+  finally { ENEMIES.barrowKnight.breaker.chance = saved; }
+}
 test('Same spot, speeds within one step: Clash (Backhand vs Shield Bash); Thrust (Swift) vs greatsword (Drawn): no', () => {
-  const s = fight('barrowKnight', 'planB', 1); s.cb = C.withVariant(s.cb, 'k1-left');   // Shield Bash → Left (Fair)
+  const s = knightBreakerNow();
+  eq(step(s), 'breaker');
   ok(C.submitAction(s.c, s.cb, { action: 'attack', attackId: 'backhand' }).combat.pendingClash, 'Clash');
   const k = fight('barrowKnight');                                                       // k1: greatsword → Head (Drawn)
   ok(!C.submitAction(k.c, k.cb, { action: 'attack', attackId: 'thrust' }).combat.pendingClash, 'Swift and Drawn never meet');
@@ -732,7 +764,8 @@ test('Clash lost: Blessed still softens its winning hit', () => {
 
 test('Block: Off-Balance only halves the damage (rounded up)', () => {
   const s = fight(); s.cb.player.conditions.push({ id: 'offBalance', until: 1 });
-  eq(act(s, { action: 'block', target: 'legs' }).c.attrs.AGI.stamina, 6 - Math.ceil(CLAW / 2));
+  // Halved hit, then the Block's refill (+10% of AGI's 6) on the lowest bar, AGI.
+  eq(act(s, { action: 'block' }).c.attrs.AGI.stamina, 6 - Math.ceil(CLAW / 2) + 1);
 });
 test('Overflow: claws into 1 AGI spill the rest into STR', () => {
   const s = fight(); s.c.attrs.AGI.stamina = 1;
@@ -756,7 +789,7 @@ test('Pray: Emboldened gives Advantage on the next attack, then is used up', () 
 test('Pray: Blessed makes the next hit 25% lighter', () => {
   const s = fight(); s.c.traits.push({ id: 'blessed', kind: 'TPT' });
   s.cb = C.beginExchange(s.c, { ...s.cb, exchange: 0, enemy: { ...s.cb.enemy, loopIndex: 1 } }); force(s);  // bite
-  eq(act(s, { action: 'block', target: 'legs' }).c.attrs.STR.stamina, 8 - Math.floor(BITE * 0.75));
+  eq(act(s, { action: 'attack', attackId: 'backhand' }).c.attrs.STR.stamina, 8 - Math.floor(BITE * 0.75));
 });
 test('Pray: Steeled ignores the next TNT (Off-Balance from a Clank)', () => {
   const s = atKnightStep2();
@@ -765,41 +798,42 @@ test('Pray: Steeled ignores the next TNT (Off-Balance from a Clank)', () => {
   ok(r.lines.some(l => l.startsWith('Clank!')), 'Clank');
   eq(r.cb.player.conditions, []);
 });
-test('Item: a herbal draught gives +4 to the lowest pool and is used up', () => {
-  const s = fight(); s.c.attrs.WIS.stamina = 1;
-  s.cb = C.beginExchange(s.c, { ...s.cb, exchange: 0, enemy: { ...s.cb.enemy, loopIndex: 1 } }); force(s);
+// A knight fight with nothing about to hit you: block its first swing (on to k3), then it guards.
+function quietKnight() {
+  const s = act(fight('barrowKnight'), { action: 'block' });
+  eq(step(s), 'k3');
+  s.cb = C.withVariant(s.cb, 'k3-block');
+  return s;
+}
+test('Item: a herbal draught refills every bar by 10% of its total (at least 1), never above it; two uses', () => {
+  const s = quietKnight();
+  s.c.attrs.WIS.stamina = 1; s.c.attrs.AGI.stamina = 5;
   let r = act(s, { action: 'item' });
-  eq(r.c.attrs.WIS.stamina, 5);
+  eq(staminaOf(r.c), { STR: 8, AGI: 6, WIS: 2, FAI: 6 }, '+1 each where there is room (10% of 6 or 8, rounded up)');
+  ok(r.lines.some(l => l === 'You drink a herbal draught. +1 AGI, +1 WIS.'), r.lines.join(' | '));
   eq(r.c.pack, [{ itemId: 'herbalDraught', qty: 1 }]);
-  r = act(r, { action: 'block', target: 'left' });
+  r = act(r, { action: 'pray' });
   r = act(r, { action: 'item' });
   eq(r.c.pack, []);
   eq(C.availableActions(r.c, r.cb).page1[3].enabled, false);
   throws(() => C.submitAction(r.c, r.cb, { action: 'item' }));
 });
-test('Item: uses no attribute (no fatigue, no wearing down an empty AGI pool)', () => {
-  const s = fight(); s.c.attrs.AGI.stamina = 0; s.c.attrs.WIS.stamina = 1;
+test('Item: the draught skips a bar with a total of 0; +0 only when every bar is full', () => {
+  const s = quietKnight();
+  s.c.attrs.STR.natural = 0; s.c.attrs.STR.class = 0; s.c.attrs.STR.stamina = 0;
+  s.c.attrs.FAI.stamina = 1;
   const r = act(s, { action: 'item' });
-  eq(r.c.attrs.AGI.natural, s.c.attrs.AGI.natural, 'AGI Natural unchanged');
-  eq(r.cb.player.usage, { STR: 0, AGI: 0, WIS: 0, FAI: 0 }, 'nothing counts toward fatigue');
-});
-test('Item: the draught skips pools that are full or have a total of 0; +0 only when every pool is full', () => {
-  const s = fight();
-  s.c.attrs.STR.natural = 0; s.c.attrs.STR.class = 0; s.c.attrs.STR.stamina = 0;   // a total of 0: no room
-  s.c.attrs.FAI.stamina = 1;                            // lowest, even if its claws land first
-  const r = act(s, { action: 'item' });
-  ok(r.lines.some(l => l.includes('+4 FAI')), r.lines.join(' | '));
-  const full = act(fight('barrowKnight'), { action: 'block', target: 'left' });   // its Shield Bash blocked: on to k3
-  eq(step(full), 'k3'); eq(totalStamina(full.c), totalStamina(fight('barrowKnight').c), 'still full');
-  full.cb = C.withVariant(full.cb, 'k3-block');          // it guards this exchange: nothing hits first
-  const r2 = act(full, { action: 'item' });
-  ok(r2.lines.some(l => l.includes('+0: every bar is already full')), 'all full');
+  eq(r.c.attrs.STR.stamina, 0); eq(r.c.attrs.FAI.stamina, 2);
+  const r2 = act(quietKnight(), { action: 'item' });
+  ok(r2.lines.some(l => l.includes('+0: every bar is already full')), r2.lines.join(' | '));
+  eq(R.drinkDraught({ ...practiceFighter(), attrs: { ...practiceFighter().attrs } }).gained, {});
 });
 test('Crusher: +50% damage at Drawn speed; armor still applies', () => {
   let s = fight('barrowKnight', 'crusher');
   eq(step(s), 'k1');
-  s = act(s, { action: 'block', target: 'left' });   // its Shield Bash is blocked → jumps to k3 (Block → Legs)
+  s = act(s, { action: 'block' });                   // its first swing is blocked → jumps to k3
   eq(step(s), 'k3');
+  s.cb = C.withVariant(s.cb, 'k3-legs');             // its feint there: a low swing, not a Block
   // Crusher comes down on the head: sword 3 × 1.5 = 5, Medium helm −1 = 4
   eq(act(s, { action: 'ability', abilityId: 'crusher' }).cb.enemy.stamina.STR, KNIGHT.STR - 4);
 });
@@ -822,13 +856,13 @@ test('Barrow Knight: Block → Legs (main action) stops an attack at the legs', 
   eq(step(s), 'k3');
   eq(act(s, { action: 'attack', target: 'legs' }).cb.enemy.stamina, s.cb.enemy.stamina);
 });
-test('Barrow Knight: the trick (step 4): after low and side blows, its main swing comes down on your head', () => noHiding(() => {
-  let s = act(fight('barrowKnight'), { action: 'block', target: 'left' });  // k1 → k3
+test('Barrow Knight: the trick (step 4): its main swing goes for your legs, where the first comes down on your head', () => noHiding(() => {
+  let s = act(fight('barrowKnight'), { action: 'block' });                 // k1 → k3
   s = act(s, { action: 'pray' });                                          // k3 → k4
   eq(step(s), 'k4');
   const k = ENEMIES.barrowKnight.pattern;
-  eq(k.map(st => st.variants[0].target), ['left', 'legs', 'legs', 'head'], 'only counting the blows gives it away');
-  eq(staminaOf(act(s, { action: 'block', target: 'head' }).c), staminaOf(s.c));
+  eq(k.map(st => st.variants[0].target), ['head', 'right', 'legs', 'legs'], 'only counting the blows gives it away');
+  eq(C.moveFor(s.cb).target, 'legs');
 }));
 
 // --- Fortune and lucky attempts ----------------------------------------------------------
@@ -974,8 +1008,7 @@ baseTest('Events: every exchange reports what happened where, matching the stami
       const rng = createRng(seed * 7);
       for (let i = 0; i < 40 && !cb.outcome; i++) {
         const before = { you: totalStamina(c), it: sumE(cb) };
-        const choice = rng.next() < 0.3 ? { action: 'block', target: T4[Math.floor(rng.next() * 4)] }
-                                        : { action: 'attack', target: T4[Math.floor(rng.next() * 4)] };
+        const choice = rng.next() < 0.3 ? { action: 'block' } : { action: 'attack', target: T4[Math.floor(rng.next() * 4)] };
         let r = C.submitAction(c, cb, choice);
         let events = r.events;
         ok(Array.isArray(events), 'events listed');
@@ -988,13 +1021,14 @@ baseTest('Events: every exchange reports what happened where, matching the stami
         c = r.character; cb = r.combat;
         for (const e of events) { seen.add(`${e.type}:${e.who || ''}`); if (e.target) ok(T4.includes(e.target), 'a zone'); }
         const dealt = (who) => events.filter(e => e.type === 'hit' && e.who === who).reduce((n, e) => n + e.amount, 0);
-        eq(before.it - sumE(cb), dealt('player'), 'enemy stamina lost = your hits');
-        eq(before.you - totalStamina(c), dealt('enemy'), 'your stamina lost = its hits');
+        const refilled = (who) => events.filter(e => e.type === 'refill' && e.who === who).reduce((n, e) => n + e.amount, 0);
+        eq(before.it - sumE(cb), dealt('player') - refilled('enemy'), 'enemy stamina lost = your hits, less its Block refills');
+        eq(before.you - totalStamina(c), dealt('enemy') - refilled('player'), 'your stamina lost = its hits, less your Block refills');
         if (cb.outcome) ok(events.some(e => e.type === cb.outcome), 'the end is reported');
       }
     }
   }
-  for (const k of ['hit:player', 'hit:enemy', 'miss:player', 'block:enemy', 'block:player', 'clash:', 'clashResult:', 'clank:'])
+  for (const k of ['hit:player', 'hit:enemy', 'miss:player', 'block:enemy', 'block:player', 'clash:', 'clashResult:', 'clank:', 'refill:player'])
     ok(seen.has(k), 'seen ' + k);
 });
 
@@ -1013,7 +1047,7 @@ test('Every player weapon covers all four spots, one attack per direction, main 
      [['Stab', 'left', 'Swift', 0], ['Slash', 'right', 'Swift', 0], ['Jab', 'head', 'Swift', -1], ['Hamstring', 'legs', 'Swift', 0]]);
 });
 test('An attack needs no target: it hits its own spot', () => {
-  const s = plain(act(fight(), { action: 'pray' }, 'w2-guard'));   // it guards its head: nothing hits you first
+  const s = plain(act(fight(), { action: 'pray' }, 'w2-head'));    // its bite (Fair) at your head; Slash is Fair too
   const r = act(s, { action: 'attack', attackId: 'slash' });
   ok(r.lines.some(l => l.startsWith('Your sword') && l.includes('its right side')), r.lines.join(' | '));
   eq(r.cb.player.history.at(-1), { action: 'attack', target: 'right' });
@@ -1051,10 +1085,77 @@ test('Repeating the same attack twice running draws a counter; guarding counts t
   ok(s.cb.current.options.some(o => o.step.when === 'counter' || o.step.id === 'counter'), 'counter: ' + s.cb.current.options.map(o => o.step.id).join(','));
   eq(C.focusTarget([{ action: 'attack', target: 'legs' }, { action: 'block', target: 'head' }, { action: 'ability:crusher', target: 'legs' }]), 'legs', 'two different moves at the legs still count');
 });
-test('The knight’s Shield Bash: Left, Fair, hard (it can Clank with a sword)', () => {
+test('The knight’s Shield Bash is its block-breaker: Left, Fair, hard (it can Clank with a sword)', () => {
   eq(WEAPONS.shield.speed, 'Fair'); ok(!WEAPONS.shield.natural);
-  ok(ENEMIES.barrowKnight.pattern[0].variants.some(v => v.weapon === 'shield' && v.target === 'left'));
-  const s = fight('barrowKnight');                             // k1 main: Shield Bash → Left
+  const b = ENEMIES.barrowKnight.breaker;
+  eq([b.name, b.weapon, b.target], ['Shield Bash', 'shield', 'left']);
+  const s = knightBreakerNow();
   const r = act(s, { action: 'attack', attackId: 'slash' });   // Slash → Right against its Left: opposite sides
   ok(r.lines.some(l => l.startsWith('Clank!')), r.lines.join(' | '));
 });
+
+// --- The block-breaker --------------------------------------------------------------------------
+
+// Use the werewolf's Pounce on demand (chance 1), or never (chance 0).
+function withBreakerChance(chance, fn) {
+  const saved = ENEMIES.werewolf.breaker.chance;
+  ENEMIES.werewolf.breaker.chance = { base: chance, afterBlock: chance, afterTwoBlocks: chance };
+  try { return fn(); } finally { ENEMIES.werewolf.breaker.chance = saved; }
+}
+const readyIn = (s) => C.breakerStatus(s.cb).readyIn;
+
+baseTest('Block-breakers: Pounce (Legs, Swift) and Shield Bash (Left, Fair), strong, with a 3-turn cooldown', () => {
+  const w = ENEMIES.werewolf.breaker, k = ENEMIES.barrowKnight.breaker;
+  eq([w.name, w.target, getWeaponSpeed(w.weapon), w.cooldown], ['Pounce', 'legs', 'Swift', 3]);
+  eq([k.name, k.target, getWeaponSpeed(k.weapon), k.cooldown], ['Shield Bash', 'left', 'Fair', 3]);
+  ok(w.bonus > 0 && k.bonus > 0, 'strong: extra damage');
+});
+function getWeaponSpeed(id) { return WEAPONS[id].speed; }
+
+baseTest('Block-breaker cooldown: used on turn 0, ready again on turn 4', () => noChanceMisses(() => {
+  let s = withBreakerChance(1, () => fight());
+  eq(step(s), 'breaker'); eq(readyIn(s), 0);
+  const seen = [];
+  withBreakerChance(0, () => {
+    for (let i = 0; i < 4; i++) { s = act(s, i % 2 ? { action: 'pray' } : { action: 'attack', attackId: 'backhand' }); seen.push(readyIn(s)); }
+  });
+  eq(seen, [3, 2, 1, 0], 'turns 1, 2, 3 wait; ready on turn 4');
+}));
+baseTest('Block-breaker cooldown: Blocking two turns in a row makes it ready one turn early', () => noChanceMisses(() => {
+  let s = withBreakerChance(1, () => fight());
+  const seen = [];
+  withBreakerChance(0, () => {
+    s = act(s, { action: 'pray' }); seen.push(readyIn(s));         // turn 0 → 3
+    s = act(s, { action: 'block' }); seen.push(readyIn(s));        // turn 1 → 2
+    s = act(s, { action: 'block' }); seen.push(readyIn(s));        // turn 2, second Block running → 0
+  });
+  eq(seen, [3, 2, 0], 'ready on turn 3 instead of turn 4');
+}));
+baseTest('Block-breaker cooldown: it never goes below ready', () => noChanceMisses(() => withBreakerChance(0, () => {
+  let s = fight();
+  for (let i = 0; i < 4; i++) { s = act(s, { action: 'block' }); eq(readyIn(s), 0); }
+})));
+baseTest('Block-breaker: unblockable – it breaks through a Block; the Block still refills', () => noChanceMisses(() => {
+  const s = withBreakerChance(1, () => fight());
+  s.c.attrs.FAI.stamina = 1;                                   // the lowest share, so the refill goes here
+  const r = act(s, { action: 'block' });
+  ok(r.lines.some(l => l === 'Pounce breaks through your Block!'), r.lines.join(' | '));
+  const claw = 1 + Math.floor(WOLF.AGI / 5) + ENEMIES.werewolf.damageBonus + ENEMIES.werewolf.breaker.bonus;
+  eq(r.c.attrs.AGI.stamina, 6 - claw, 'a strong claw at your legs');
+  eq(r.c.attrs.FAI.stamina, 2, 'the Block still steadies you');
+  eq(r.cb.stats.blocksBroken, 1);
+}));
+baseTest('Block-breaker: more likely after you Block, and never while it is cooling down', () => {
+  const e = ENEMIES.werewolf, b = e.breaker;
+  const cb = (history, cd = 0) => ({ enemyId: 'werewolf', player: { history }, enemy: { breakerCooldown: cd } });
+  eq(C.breakerChance(e, cb([])), b.chance.base);
+  eq(C.breakerChance(e, cb([{ action: 'block' }])), b.chance.afterBlock);
+  eq(C.breakerChance(e, cb([{ action: 'block' }, { action: 'block' }])), b.chance.afterTwoBlocks);
+  ok(b.chance.base < b.chance.afterBlock && b.chance.afterBlock < b.chance.afterTwoBlocks);
+  eq(C.breakerChance(e, cb([{ action: 'block' }, { action: 'block' }], 2)), 0);
+});
+baseTest('Block-breaker: using it does not move the pattern on', () => noChanceMisses(() => {
+  let s = withBreakerChance(1, () => fight());
+  s = withBreakerChance(0, () => act(s, { action: 'pray' }));
+  eq(step(s), 'w1', 'the loop resumes where it was');
+}));

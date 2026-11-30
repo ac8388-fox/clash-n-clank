@@ -5,7 +5,8 @@
 // View fields (all optional):
 //   art: picture name (assets/<display>/<art>@2x.png), shown in Graphic only
 //   topBar: { stats: [{ k, cur, tot }], compass: { rose: true } | { facing: 'N' } }
-//   name: { text, kind: 'enemy' | 'place' | 'plain', right, range, star: { armed }, foe }
+//   name: { text, kind: 'enemy' | 'place' | 'plain', right, range, star: { armed }, foe,
+//           breaker: { text, ready } – the enemy's block-breaker cooldown (red when ready) }
 //   title: { big, small }
 //   top / bottom: narrative lines (Text), each a string or { text, cls }
 //   always: true – also show the narrative in Graphic (title, creation, camp, end)
@@ -97,6 +98,7 @@ function screenFx(fx) {
   return fx.map((e, i) => {
     const d = `animation-delay:${(i * STEP).toFixed(2)}s`;
     if (e.type === 'clash') return '<div class="flashscreen"></div>';
+    if (e.type === 'refill' && e.who === 'player') return `<div class="refillfx" style="${d}">+${e.amount} ${e.attr}</div>`;
     // On you: its hits and misses, and your Blocks.
     const onYou = (e.who === 'enemy' && (e.type === 'hit' || e.type === 'miss')) || (e.who === 'player' && e.type === 'block');
     if (!onYou || !e.target) return '';
@@ -137,7 +139,8 @@ function nameLine(n) {
       ['Close', 'Approach', 'Ranged'].map(r => `<span class="${r === n.range ? 'on' : ''}"></span>`).join('') + '</span>'
     : `<span>${esc(n.right || '')}</span>`;
   const foe = n.foe !== undefined ? `<div class="foebar" aria-label="Enemy stamina"><i data-meter="foe" data-to="${Math.round(100 * n.foe)}"></i></div>` : '';
-  return `<div class="nameline"><span class="name ${esc(n.kind || 'plain')}">${esc(n.text)}</span><span class="right">${star}${range}</span></div>${foe}`;
+  const breaker = n.breaker ? `<div class="breakertag${n.breaker.ready ? ' ready' : ''}">${esc(n.breaker.text)}</div>` : '';
+  return `<div class="nameline"><span class="name ${esc(n.kind || 'plain')}">${esc(n.text)}</span><span class="right">${star}${range}</span></div>${foe}${breaker}`;
 }
 
 function option(dir, o) {

@@ -131,8 +131,10 @@ All content is data, and the engine never hard-codes a race, enemy, or event. At
   resist: { STR: 0.5 }, weak: { FAI: 2 },   // damage multipliers
   damageBonus: 1,                           // added to every hit it lands
   feintChance: 0.45,                        // how often it feints instead of its main move
-  hardHit: 3, flinchChance: 0.5,            // flinch (Block the spot just hit) after a hit this hard
-  guardChance: 0.35,                        // guard a spot the player keeps striking
+  hardHit: 3, flinchChance: 0.1,            // flinch (Block) after a hit this hard
+  guardChance: 0.4,                         // Block when the player keeps striking one spot
+  breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3,
+             chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },   // its block-breaker
   neutralCaptions: ['The werewolf paces, watching you.', ...],   // never give the move away
   luck: 6, clashHabit: 0.9,                 // misses; how often it takes its usual Clash direction
   pattern: [ /* see Enemy patterns */ ] }
@@ -156,8 +158,8 @@ These are the formulas and starting numbers to code. Everything is deterministic
 
 | Modifier | On an attack | On a Block |
 | --- | --- | --- |
-| Advantage | +50% damage (round up) | A correct Block also deals 1 damage back |
-| Disadvantage | −50% damage (round down, minimum 1) | A correct Block only halves the damage |
+| Advantage | +50% damage (round up) | A Block also deals 1 damage back |
+| Disadvantage | −50% damage (round down, minimum 1) | A Block only halves the damage |
 
 **Numbers**
 
@@ -175,14 +177,16 @@ These are the formulas and starting numbers to code. Everything is deterministic
 | Tells | None by default. Tells come only from a source: a trait (TPT, CPT, PPT), ability, or item whose data carries `tell: 'reverse' | 'narrow' | 'exact'` (`blocksTells` turns them off). The strongest source is used. Tells are always true: **reverse** rules out one spot (“It's avoiding your legs.”), **narrow** rules out two (“It's going for your head or your left side.”, or “It won't strike…” when the move isn't an attack), **exact** names the move. Slice sources: Focused (TPT from Pray) gives reverse tells for 3 exchanges; Dazed blocks all tells. No Fighter ability reads an opponent (Feint deceives; Bob and Weave predicts to dodge), so none is a source |
 | Tell chance | Each exchange the source works with chance 8% + 87% × S(score ÷ 5), where score = (player's current WIS + FAI stamina) − (enemy's) + any `read` bonuses (an Enraged enemy −2) and S is a smooth S-curve from 0 to 1: a big lead works most exchanges, a big deficit only now and then, never always or never. A starting Human Fighter at full stamina (lead 7–8) works about 78–81% of exchanges. Night lowers the tell one step (exact → narrow → reverse → nothing). Rolled with the seeded random function |
 | Reading label | With a working source: “good” if it works 70%+ of exchanges, “fair” 40%+, “poor” below; otherwise “no tells”, “no tells at Night”, or “blocked (Dazed)” |
-| Enemy Blocks | An enemy Block on the spot the player attacks stops the hit (halved instead if the enemy is Off-Balance); it isn't attacking that exchange, so Pray gives two TPTs. Blocks come from pattern moves, a **flinch** (after the player lands a hard hit, with the enemy's flinch chance, never twice running: usually Blocks the spot just hit), and a **guard** (when the player attacked the same spot in 2 of their last 3 exchanges, with the enemy's guard chance: usually Blocks that spot) |
+| Block | Block asks no target: it stops every normal attack that exchange, from any direction (halved instead if the blocker is Off-Balance); attacks marked unblockable still get through. Every Block refills 10% of the total of the blocker's lowest bar (by share of its total), rounded up, at least 1, never above the total, even when Blocking several exchanges running. Blocking uses WIS |
+| Enemy Blocks | Work the same way: an enemy Block stops every attack the player makes that exchange and refills 10% of its lowest bar. It isn't attacking that exchange, so Pray gives two TPTs. Blocks come from pattern moves, a **flinch** (after the player lands a hard hit, with the enemy's flinch chance, never twice running), and a **guard** (when the player attacked the same spot in 2 of their last 3 exchanges, with the enemy's guard chance) |
+| Block-breaker | Each enemy has one: a strong (+1 damage), unblockable attack with a 3-exchange cooldown. Werewolf: **Pounce** (claws → Legs, Swift). Knight: **Shield Bash** (shield → Left, Fair; hard, so it can Clank). Used on exchange 0, it is normally ready again on exchange 4; each exchange the player Blocks right after Blocking takes one more off (so two Blocks running make it ready on exchange 3), never below ready. When it is ready the enemy uses it 5% of the time, 30% after the player Blocked, 70% after two Blocks running (instead of its pattern step, which then resumes). The name tag shows “Pounce ready in 2”, or “Pounce ready” in red |
 | Fortune opening | Seeded chance per exchange or trial: 5% + Luck%, capped at 50% (Explorer: always) |
 | Lucky dice | 1 + 1 per 10 Luck, max 7: d20, d12, d10, d8, d6, d4, d4 |
 | Lucky result | No lucky number: the enemy gets a free Basic Attack and you become Off-Balance. Each lucky number adds ×1 to the multiplier (1 = ×2, 2 = ×3) |
 | Cooldowns | Swift 1 exchange, Fair 2, Drawn 3; Mastery and racial ability once per Rest |
 | Pray | One random combat TPT (Focused, Emboldened, Steeled, Blessed, Nimble), or two if the enemy took no offensive action |
 | Attacks | Every attack and ability has its own target; only Block asks where. Each player weapon has four attacks, one per spot (see Starting gear), each with its own speed and damage; weapons differ by speed and damage, not by which spots they reach. An attack uses the weapon's attribute. Out of reach (the dagger against the knight at Approach), a weapon's attacks show “can't reach” and can't be chosen; Plan B stays usable, so the player can switch back. Fighter abilities: Plan B (and Follow-up, Contingency, Exhauster) use the main attack of the weapon in hand (Sword → Right, Dagger → Left); Crusher (and Punisher, Devastater) comes down on the Head; Disrupt and Despoil hit the Right (the weapon hand); Bash hits the Legs and breaks a Block anywhere; Feint and Deceiver keep their own two-direction choice; Retaliate, Riposte, Press, Intimidate, and Against All Odds have no target of their own |
-| Predictable | Repeating the same action at the same target two exchanges running (the same attack twice, or Blocking the same spot twice): the enemy's next step is a counter, an attack with its fastest weapon and Advantage, aimed at random (never at a target you have been Blocking) |
+| Predictable | Repeating the same action at the same target two exchanges running (the same attack twice; Blocking is left out, its cost is the block-breaker): the enemy's next step is a counter, an attack with its fastest weapon and Advantage, aimed at random |
 | Trial check | A clean pass, at no cost, if the attribute's current stamina ≥ the requirement. The gap always uses current stamina, so resting first can shrink it |
 | Falling short | Short by 1–3: the player still gets through, but that stamina drops to 0 and they gain a TNT matched to the attribute (STR Winded: no Drawn actions; AGI Bruised: Disadvantage on attacks; WIS Dazed: no tells; FAI Shaken: Disadvantage in Clashes); cleared by Rest (Bruised by Sleep). Steeled ignores the TNT. The options show the cost before the player chooses |
 | Lucky only | Short by 4 or more: the option says “Lucky only” (no dashed border) and can be chosen only as a lucky attempt, while a Fortune opening shows. Any lucky number: a clean pass. None: the player does **not** get through; that stamina drops to 0 and they are Injured in that attribute (a CNT, −2 to its total until treated: Sleeping at the Village treats it; Sleeping at a wild Camp does not; the status line shows “Injured (AGI) – sleep at the Village to treat”). The opening is then spent; the player can try another option, or leave (swipe down), rest, and come back. These are the only options that can block the player; the racial ability always passes. The trial text says when an option is Lucky only and that resting first can shrink the gap |
@@ -203,7 +207,7 @@ Each exchange runs the same eight steps, in this order.
 
 1. **Enemy commits.** Work out the possible steps: the current pattern step (or a step whose `when` condition is true), a counter if the player repeated themselves, a flinch after a hard hit, or a guard on a spot the player keeps striking. Pick one, then its main move or a feint, with the seeded random function. Its action, weapon, and target are fixed before the player chooses.
 2. **Tells.** The caption is always one of the enemy's neutral captions (they don't depend on the move). If the player has a tell source, it works with the chance from the WIS + FAI comparison; Night lowers it a step; a working tell shows as a chip and a line in the narrative. Roll for a Fortune opening.
-3. **Player chooses.** Action (Pray, one of the weapon's attacks, Block, Item, or an ability from the carousel). Every attack and ability has its own target; only Block then asks for a spot (Head, Left, Right, Legs). Tapping the Fortune star, then holding the action, attaches a lucky attempt when an opening is showing.
+3. **Player chooses.** Action (Pray, one of the weapon's attacks, Block, Item, or an ability from the carousel). Every attack and ability has its own target; Block asks no target. Tapping the Fortune star, then holding the action, attaches a lucky attempt when an opening is showing.
 4. **Order by speed.** Basic Attacks use the weapon's speed and abilities their listed speed; Hindered and Speed advantage shift one tier. The slower side takes Disadvantage.
 5. **Attacks meet.** Two attacks meet when their speeds are equal or one step apart (Swift and Fair, Fair and Drawn); Swift and Drawn never meet. When they meet: opposite labels (Left vs Right) Clank, so neither deals damage and both become Off-Balance, but only if both are hard weapons (blades, hafts, gauntlets, shields); if either is a natural weapon (claws, bites, fists, hand wraps) there is no interaction. The same label (Left vs Left, Head vs Head, Legs vs Legs) starts a Clash with any weapons. Head vs Legs, or a side vs a height, don't interact. In the slice the sword (Fair) meets claws (Swift), bites (Fair), and the greatsword (Drawn); the dagger (Swift) meets claws and bites but never the greatsword.
 6. **Clash event**, if triggered. The enemy's Clash direction usually comes from the move it committed to (its Clash habit: werewolf 90%, barrow knight 94%); otherwise it goes one of the other three ways, by the seeded random function. No clue about the direction unless a tell source gives one (same rule and strengths, e.g. “In the Clash it won't go low, at your legs.”); the player picks a direction. The winner's attack lands with its normal damage (weapon, bonus attribute, Advantage or Disadvantage, armor, resist or weak, lucky multipliers, abilities such as Crusher, and traits such as Blessed), can't be Blocked, and can't miss; the loser's attack does not land. Then the winner gets Advantage on their next attack and the loser becomes Off-Balance. Same for the player and enemies.
@@ -231,7 +235,7 @@ Five events, two trials, two enemies, and one class are enough to exercise every
 | Sword | Approach, Medium, drains STR, sharp. Attacks: **Slash → Right** (main, Fair), Backhand → Left (Fair), Thrust → Head (Swift, 1 less damage), Low Cut → Legs (Fair) |
 | Dagger | Close, Light (each hit 1 less than the sword's), drains AGI, sharp, throwable. Attacks, all Swift: **Stab → Left** (main), Slash → Right, Jab → Head (1 less again), Hamstring → Legs |
 | Leather jerkin | Body, Light |
-| Herbal draught × 2 | Item action (Fair): +4 stamina to the lowest pool that has room to refill (stamina below its total, and a total above 0); +0 only when every pool is full |
+| Herbal draught × 2 | Item action (Fair): every bar +10% of that bar's total, rounded up (at least 1 each), never above the total; +0 only when every bar is full |
 
 **World map**
 
@@ -258,15 +262,15 @@ Opening the crypt starts the Barrow Knight fight at once.
 
 **Enemies**
 
-Stamina, damage, armor, feint, Clash habit, flinch, and guard chances were tuned by simulating 1,200 fights per enemy for each simulated player, starting both at full stamina and after a typical trial (`node tests/balance.js`). Enemy damage was lowered first; the race tables are unchanged.
+Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker chances were tuned by simulating 1,200 fights per enemy for each simulated player, starting both at full stamina and after a typical trial (`node tests/balance.js`). Enemy damage was lowered first; the race tables are unchanged.
 
 **Simulated players** (`tests/sim.js`), all a Human Fighter with Plan B:
 
-- **Attentive player:** knows only what is on screen. It doesn't know the patterns, but watches every exchange: what the enemy did (the attacks it sees, and Blocks it runs into), which move tended to follow which, and whether the enemy seems to repeat itself every few moves; it uses any tell, avoids repeating itself, and tries each choice in its head with the real rules. It makes its best choice about 75% of the time, otherwise its second or third. In a Clash it pushes where their attacks met, unless it has seen the enemy go another way.
-- **New player:** doesn't know or study the patterns. It mostly attacks (the main attack half the time), sometimes Blocks (often where it was last hit), now and then prays, drinks a draught when a bar runs low, and tries an ability when its weapon can't reach.
-- **Random buttons:** presses any button it can, mostly on the page in front of it (page 1 70% of the time, page 2 20%, the abilities 10%); Block at a random spot.
+- **Attentive player:** knows only what is on screen. It doesn't know the patterns, but watches every exchange: what the enemy did (the attacks it sees, and Blocks it runs into), which move tended to follow which, and whether the enemy seems to repeat itself every few moves; it uses any tell, avoids repeating itself, and tries each choice in its head with the real rules. It watches the block-breaker's cooldown on the name tag: when it is ready it expects it more the more it has just Blocked, and it counts the cost of Blocking twice running. It makes its best choice about 75% of the time, otherwise its second or third. In a Clash it pushes where their attacks met, unless it has seen the enemy go another way.
+- **New player:** doesn't know or study the patterns, and doesn't watch the block-breaker. It mostly attacks (the main attack half the time), Blocks about a quarter of the time, now and then prays, drinks a draught when a bar runs low, and tries an ability when its weapon can't reach.
+- **Random buttons:** presses any button it can, mostly on the page in front of it (page 1, the attacks, 70% of the time; page 2, Pray, Item, Block, 20%; the abilities 10%).
 - **After a typical trial:** the cheapest Gorge option without the racial ability (Study the knots, WIS 6 against 7): WIS at 0 and Dazed.
-- For reference, an **expert** who knows every pattern and feint wins 100% against the werewolf and 88–95% against the knight.
+- For reference, an **expert** who knows every pattern and feint wins 100% against the werewolf and 89–95% against the knight (see Stalling below).
 
 **Difficulty targets:** attentive player wins 75–85% (about 1 win in 4 a scrape, under 20% of total stamina left; flawless wins, under 10% lost, under 1 in 20); new player wins 35–55%; random buttons win 10–25%; fights last 10–20 exchanges. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
 
@@ -274,62 +278,72 @@ Stamina, damage, armor, feint, Clash habit, flinch, and guard chances were tuned
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| Attentive player wins | 89% / 74% (average 81%) | 88% / 79% (average 84%) |
-| Winners usually keep | 46% / 35% of total stamina | 54% / 45% |
-| Scrapes (under 20% left) | 16% / 22% of wins | 13% / 16% |
-| Flawless (under 10% lost) | 1% / 1% | 1% / 1% |
-| Fight length (attentive) | 11 / 12 exchanges | 9 / 9 exchanges (middle half 6–11) |
-| Clashes (attentive) | 1.5 / 1.7 per fight; it wins 50% | 1.0 / 0.9 per fight; it wins 40% |
-| New player wins | 41% / 25% (average 33%), 16–18 exchanges | 42% / 23% (average 32%), 14–16 exchanges |
-| Random buttons win | 18% / 11% (average 14%), 14–17 exchanges | 21% / 15% (average 18%), 13–15 exchanges |
-| Attacks that miss (attentive) | 10%: 5% by chance, 5% situational | 13%: 5% by chance, 9% situational |
-| Enemy Blocks | about 1 exchange in 6 | about 1 in 4 |
+| Attentive player wins | 82% / 73% (average 78%) | 81% / 75% (average 78%) |
+| Winners usually keep | 39% / 35% of total stamina | 46% / 40% |
+| Scrapes (under 20% left) | 26% / 26% of wins | 18% / 20% |
+| Flawless (under 10% lost) | 1% / 1% | 3% / 2% |
+| Fight length (attentive) | 13 / 13 exchanges (middle half 9–15) | 14 / 13 exchanges (middle half 7–18) |
+| Attentive Blocks / broken | 11% / 17% of exchanges; 4% of its Blocks broken | 21% / 22%; 5–6% broken |
+| Clashes (attentive) | 2.5 per fight; it wins 49–53% | 1.8 per fight; it wins 44–45% |
+| New player wins | 54% / 34% (average 44%), 17–19 exchanges | 46% / 32% (average 39%), 17–19 exchanges |
+| New player Blocks / broken | 24% of exchanges; 10–11% broken | 30%; 12–13% broken |
+| Random buttons win | 29% / 19% (average 24%), 12–15 exchanges | 28% / 21% (average 24%), 14–16 exchanges |
+| Random buttons Block / broken | 7% of exchanges; 5% broken | 19–21% (it often holds the out-of-reach dagger); 12% broken |
+| Block-breakers used | about 1 per fight (attentive), 2 (new player) | about 1 (attentive), 2 (new player) |
+| Enemy Blocks | about 1 exchange in 17 | about 1 in 5 |
+| Attacks that miss (attentive) | 11%: 5% by chance, 6% situational | 13%: 5% by chance, 8% situational |
 | Clanks | none (natural weapons) | about 1 in every 2 fights |
 
-**Known shortfalls.** Starting after a trial costs about 6 stamina and the Dazed setback, which drops every player 9–18 points, so no single setting puts both starts inside the 10-point attentive band: the attentive player is above it at full stamina (88–89%) and the werewolf just below it after a trial (74%); averaged over the two starts it is inside (81–84%). The new player is inside at full stamina (41–42%) but below after a trial (23–25%; average 32–33%). Scrapes are a little under 1 in 4 (13–22%). Knight fights with the attentive player are a little short (about 9 exchanges); making them longer pushed the new player down further.
+**Known shortfalls.** Starting after a trial costs about 6 stamina and the Dazed setback, which drops every player 6–20 points, so no single setting puts both starts inside every band: the attentive player against the werewolf is just under 75% after a trial (73%); random buttons are a little over 25% at full stamina (28–29%); the new player is inside 35–55% at full stamina and just under after a trial (32–34%). Averaged over the two starts, every target holds for both enemies. Scrapes against the knight are about 1 in 5.
+
+**Stalling.** A player who knows every pattern (the expert) wins 89–95% against the knight but Blocks in 38% of exchanges and drags the fight to about 37 exchanges: it Blocks the knight's heavy swings, lets each Block refill a little, and only rarely lets the Shield Bash catch it (2% of its Blocks). Realistic players don't do this (13–19 exchanges), but it is a stalling strategy to watch in playtesting; a smaller Block refill, or a refill only when the Block actually stops an attack, would close it.
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| STR / AGI / WIS / FAI | 7 / 6 / 3 / 2 | 5 / 4 / 3 / 3 |
+| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 3 / 2 / 3 |
 | Damage bonus | none | +1 to every hit |
-| Hits | Claws 2, Bite 3 | Greatsword 5, Shield Bash 3 |
-| Clash habit (goes its pattern's Clash direction) | 90% | 50% |
-| Feint chance | 20% | 25% |
+| Hits | Claws 2, Bite 3; Pounce 3 (unblockable) | Greatsword 5; Shield Bash 4 (unblockable) |
+| Block-breaker | Pounce: claws → Legs, Swift, +1, 3-exchange cooldown | Shield Bash: shield → Left, Fair, +1, 3-exchange cooldown |
+| Block-breaker chance when ready | 5%; 30% after you Block; 70% after two Blocks running | same |
+| Clash habit (goes its pattern's Clash direction) | 90% | 70% |
+| Feint chance | 10% | 25% |
 | Luck (for misses) | 6 | 6 |
-| WIS + FAI (for tells) | 3 + 2 = 5 | 3 + 3 = 6 |
+| WIS + FAI (for tells) | 2 + 2 = 4 | 2 + 3 = 5 |
 | Neutral captions | “The werewolf paces, watching you.” · “It circles, low and silent.” · “Its breath steams in the cold air.” · “It sways, claws flexing.” | “The knight stands still, blade ready.” · “Its visor gives nothing away.” · “Old armor creaks as it shifts its weight.” · “Dust drifts down around it.” |
-| Flinch | 70% after a hit of 3 or more | 30% after a hit of 3 or more |
-| Guard | 60% when you strike one spot in 2 of your last 3 turns | 20% when you strike one spot in 2 of your last 3 turns |
+| Flinch (a Block) | 10% after a hit of 3 or more | 10% after a hit of 3 or more |
+| Guard (a Block) | 40% when you strike one spot in 2 of your last 3 turns | 20% when you strike one spot in 2 of your last 3 turns |
 | Range | Close | Approach |
-| Weapons | Claws (Swift, Light, drains AGI): Low Rake → Legs, Left Swipe → Left, Right Swipe → Right; Bite (Fair, Medium, drains STR): Bite → Head, Leg Bite → Legs; both natural: they Clash but never Clank | Greatsword (Drawn, Heavy, drains STR): Overhead → Head, Sweeping Cut → Right, Low Sweep → Legs; Shield (Fair, Light, drains STR): Shield Bash → Left; both hard: they can Clank |
+| Weapons | Claws (Swift, Light, drains AGI): Low Rake → Legs, Left Swipe → Left, Right Swipe → Right, Pounce → Legs; Bite (Fair, Medium, drains STR): Bite → Head, Leg Bite → Legs; both natural: they Clash but never Clank | Greatsword (Drawn, Heavy, drains STR): Overhead → Head, Sweeping Cut → Right, Low Sweep → Legs; Shield (Fair, Light, drains STR): Shield Bash → Left; both hard: they can Clank |
 | Armor | None | Medium head, Light body and legs |
 | Weak / resist | — | Weak to FAI (×2) |
 | Line | “Grrrhh…” | “Turn back.” |
 
-In simulated play the werewolf Blocks in about 1 exchange in 6 (mostly flinching after a hard hit), and the barrow knight in about 1 in 4. Clanks happen only against the knight (a sword against its greatsword or shield on opposite sides), about once every two fights.
+In simulated play the werewolf Blocks in about 1 exchange in 17, and the barrow knight in about 1 in 5 (its step 3 after it is Blocked is a Block). Clanks happen only against the knight (a sword against its greatsword or shield on opposite sides), about once every two fights.
 
 **Enemy patterns** (steps loop in order; a `when` jumps to that step)
 
-Every step has a **main** move and one or two **feints**. The enemy makes the main move unless it feints (20% of the time for the werewolf, 25% for the knight, split evenly between a step's feints). Nothing on screen gives the move away: a player relies on knowing the pattern, plus any tell a source gives (“It's avoiding your legs” at werewolf step 1 means the feint, Claws → Left). Moves marked **Block** guard that spot: attack somewhere else.
+Every step has a **main** move and one or two **feints**. The enemy makes the main move unless it feints (20% of the time for the werewolf, 25% for the knight, split evenly between a step's feints). Nothing on screen gives the move away: a player relies on knowing the pattern, plus any tell a source gives (“It's avoiding your legs” at werewolf step 1 means the feint, Claws → Left). Moves marked **Block** stop every attack that exchange: Pray, use an Item, or Block yourself instead.
 
 | Enemy | Step | Main move | Feints |
 | --- | --- | --- | --- |
 | Werewolf | 1 | Claws → Legs | Claws → Left |
-| Werewolf | 2 (after it is Blocked) | Bite → Head | Claws → Right; **Block → Head** |
+| Werewolf | 2 (after it is Blocked) | Bite → Head | Claws → Right; **Block** |
 | Werewolf | 3 | Claws → Right | Bite → Legs; Claws → Left, **sidestepping** (an attack no faster than its claws misses) |
 | Werewolf | 4 (the trick) | Bite → Head | Claws → Legs |
 | Werewolf | Below half stamina, once | Becomes Enraged: +1 damage, harder to read | — |
-| Werewolf | Flinch (after a hard hit) | **Block → the spot just hit** | Bite → Head |
-| Werewolf | Guard (you keep striking one spot) | **Block → that spot** | Claws → Legs |
-| Barrow Knight | 1 | Shield Bash → Left | Greatsword → Head |
-| Barrow Knight | 2 | Greatsword → Legs | Greatsword → Right |
-| Barrow Knight | 3 (after it is Blocked) | **Block → Legs** | Greatsword → Legs (it strikes back low) |
-| Barrow Knight | 4 (the trick) | Greatsword → Head | Greatsword → Legs |
-| Barrow Knight | Flinch (after a hard hit) | **Block → the spot just hit** | Greatsword → Head |
-| Barrow Knight | Guard (you keep striking one spot) | **Block → that spot** | Greatsword → Head |
-| Any enemy | Counter (after the player uses the same attack, or Blocks the same spot, two exchanges running) | Fastest weapon with Advantage, aimed at random (never at a target the player has been Blocking) | — |
+| Werewolf | Flinch (after a hard hit) | **Block** | Bite → Head |
+| Werewolf | Guard (you keep striking one spot) | **Block** | Claws → Legs |
+| Werewolf | Block-breaker (when ready, instead of its step) | **Pounce → Legs** (unblockable) | — |
+| Barrow Knight | 1 | Greatsword → Head | Greatsword → Legs |
+| Barrow Knight | 2 | Greatsword → Right | Greatsword → Legs |
+| Barrow Knight | 3 (after it is Blocked) | **Block** | Greatsword → Legs (it strikes back low) |
+| Barrow Knight | 4 (the trick) | Greatsword → Legs | Greatsword → Head |
+| Barrow Knight | Flinch (after a hard hit) | **Block** | Greatsword → Head |
+| Barrow Knight | Guard (you keep striking one spot) | **Block** | Greatsword → Head |
+| Barrow Knight | Block-breaker (when ready, instead of its step) | **Shield Bash → Left** (unblockable) | — |
+| Any enemy | Counter (after the player uses the same attack two exchanges running) | Fastest weapon with Advantage, aimed at random (never at a target the player has been Blocking) | — |
 
-Both tricks are learnable: the werewolf's fourth step bites at the head where its claws usually go low, and the knight's fourth blow comes down on the head after its shield, a low swing, and (after a Block) a guarded leg. Nothing on screen marks them, so only counting the steps gives them away.
+Both tricks are learnable: the werewolf's fourth step bites at the head where its claws usually go low, and the knight's fourth swing goes for the legs where its first comes down on the head. Nothing on screen marks them, so only counting the steps gives them away.
 
 ## Interface implementation
 
@@ -354,7 +368,7 @@ Build the screens to match the mockups exactly; this lists the parts and behavio
 | Lucky attempt (when an opening shows) | Tap the glowing Fortune star to arm it, then hold the action | Click the star (or press L), then hold the action |
 | Details (reserved) | Swipe up | — |
 
-**Carousel:** page 1 is Pray (up), the weapon's main attack (right, e.g. “Slash · Right · Fair”), Block (down), Item (left). Page 2 holds the weapon's other three attacks, each on the side it hits (Head up, Left left, Right right, Legs down). Abilities fill later pages four at a time in learning order, each on the side it hits where that side is free, and the loop returns to page 1. Every attack button shows where it hits and its speed; out of reach it says “can't reach” and is greyed out. Spent abilities stay in place, grayed out, showing their reset. Only Block turns the diamond into Head, Left, Right, Legs. A choice commits only after the half-second hold (one setting, `HOLD_SECONDS` in `ui/settings.js`), so accidental taps and double clicks do nothing.
+**Carousel:** page 1 (it opens first) is the weapon's four attacks, each on the side it hits: Thrust (up, Head), Backhand (left), Slash (right), Low Cut (down, Legs); with the dagger, Jab, Stab, Slash, Hamstring. Page 2 is Pray (up), Item (left), Block (down); right is empty. Abilities fill later pages four at a time in learning order, each on the side it hits where that side is free, and the loop returns to page 1. Every attack button shows where it hits and its speed; out of reach it says “can't reach” and is greyed out. Spent abilities stay in place, grayed out, showing their reset. Block asks no target. A choice commits only after the half-second hold (one setting, `HOLD_SECONDS` in `ui/settings.js`), so accidental taps and double clicks do nothing.
 
 **Feedback**
 
@@ -367,7 +381,7 @@ Build the screens to match the mockups exactly; this lists the parts and behavio
 
 **The enemy in Graphic fights.** Each enemy is drawn as two layers: the fight background without the enemy (`<art>-bg@2x.png`) and the enemy alone on a transparent background (`<art>-sprite@2x.png`). `data/enemyArt.js` gives where the sprite sits on the 390 × 844 screen and its four zones (head, left, right, legs, as fractions of the sprite; left and right are the screen's, matching the Left and Right buttons). The combined pictures (`werewolf@2x.png`, `barrow-knight@2x.png`) stay for screens outside the fight. The Text display is unchanged.
 
-- **The enemy is the target.** Holding a part of the enemy strikes it there with the weapon's attack aimed at that spot. While choosing where to Block, or in a Clash, the four zones are outlined in sky blue and holding one chooses it. Holding an attack, Block, or Clash button fills the zone it aims at as the hold bar fills, and holding a zone fills its button.
+- **The enemy is the target.** Holding a part of the enemy strikes it there with the weapon's attack aimed at that spot. In a Clash the four zones are outlined in sky blue and holding one chooses that direction. Holding an attack or Clash button fills the zone it aims at as the hold bar fills, and holding a zone fills its button. (Block asks no target, so it has no zone.)
 - **Results land on the zones:** damage floats up in red from the zone hit, “MISS” where an attack missed, and a shield mark with a sky-blue flash where the enemy Blocked.
 - **Tells show on the art as well as in the text:** a reverse tell dims its zone and labels it “safe”; a narrowing tell dims the two zones it rules out (an exact tell, the three).
 - **The fight reacts:** a hit flashes the enemy white, then it recoils away from the zone hit. A Clank throws sparks where the weapons meet and shakes the scene. A Clash flashes the whole screen before the CLASH prompt; afterwards the winner's hit shows on the loser's zone. When the enemy hits the player, the screen edge on that side flashes red (top for head, left, right, bottom for legs) with the damage beside it; a player's Block flashes that edge sky blue with a shield. The sprite darkens as the enemy's stamina drops; an Enraged werewolf pulses red and shakes slightly; a defeated enemy sinks and fades out before the fight closes.
@@ -407,8 +421,10 @@ Slice 1 is done when a new player can finish the loop on a phone without help, a
 - [ ] The character screen shows “Reading the <enemy>: …” in combat (good / fair / poor with a source, otherwise no tells)
 - [ ] Enemies sometimes feint instead of their main move
 - [ ] Choosing anything takes a half-second hold, with the fill bar inside the button
-- [ ] Enemies Block: a Block on the spot you attack stops your hit; Blocks have their own clues; the werewolf Blocks now and then (mostly after a hard hit), the barrow knight more often, and both Block more where you keep striking
-- [ ] Every attack and ability has its own target, shown on its button; each weapon covers all four spots (main attack on page 1, the other three on page 2, each on the side it hits); only Block asks where; out of reach shows “can't reach”
+- [ ] Block always works: it asks no target, stops every normal attack that exchange, and refills 10% of the lowest bar (by share), even several exchanges running; enemy Blocks work the same way (they stop every attack you make that exchange); Blocks have their own clues; both enemies Block more when you keep striking one spot
+- [ ] Each enemy has a block-breaker (Pounce: Legs, Swift; Shield Bash: Left, Fair): strong, unblockable, 3-exchange cooldown (used on exchange 0, ready on 4; two Blocks running make it ready one exchange early, never below ready); more likely after you Block; its cooldown shows on the name tag (“Pounce ready in 2”, red when ready)
+- [ ] The herbal draught refills every bar by 10% of its total (rounded up, at least 1), never above the total
+- [ ] Every attack and ability has its own target, shown on its button; each weapon covers all four spots, all on page 1, each on the side it hits; page 2 is Pray, Item, Block; out of reach shows “can't reach”
 - [ ] Repeating the same attack (or Blocking the same spot) two exchanges running draws a counter
 - [ ] Clank, Clash, Block, Pray, Item, Plan B or Crusher, and cooldowns all behave as specified
 - [ ] Overflow follows STR, AGI, WIS, FAI; defeat at all four pools empty

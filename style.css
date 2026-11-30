@@ -316,3 +316,17 @@ button { font-family: inherit; color: var(--white); }
 #app[data-motion="reduce"] .foemarks .float { animation-name: fadeinout; }
 #app[data-motion="reduce"] .clashfresh .clash { animation: none; }
 @keyframes fadeinout { 0% { opacity: 0; transform: translate(-50%, -50%); } 15%, 75% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -50%); } }
+
+/* The enemy's block-breaker on its name tag: its cooldown, red when it is ready. */
+.breakertag { position: absolute; top: 202px; right: 16px; z-index: 2; font-size: 16px; line-height: 1; color: var(--grey);
+  text-transform: uppercase; white-space: nowrap; }
+.breakertag.ready { color: var(--red); }
+[data-display="house"] .breakertag, [data-display="full"] .breakertag { background: var(--black); padding: 2px 5px; border: 1px solid currentColor; top: 200px; }
+/* Make room for it: the caption (Graphic) and the narrative (Text) start a little lower. */
+.breakertag ~ .caption { top: 228px; }
+.breakertag ~ .narr.top { top: 226px; }
+.nameline .name { white-space: nowrap; }
+/* A Block's refill: a short sky-blue note above the bottom button. */
+.refillfx { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 5; pointer-events: none;
+  font-size: 22px; color: var(--glow); background: var(--black); border: 2px solid var(--glow); padding: 1px 8px; opacity: 0;
+  animation: edgeflash .6s ease-out both; }
