@@ -130,9 +130,9 @@ All content is data, and the engine never hard-codes a race, enemy, or event. At
 { id, name, art, attrs: { STR, AGI, WIS, FAI }, weapons: [...], armor,
   resist: { STR: 0.5 }, weak: { FAI: 2 },   // damage multipliers
   damageBonus: 1,                           // added to every hit it lands
-  feintChance: 0.45,                        // how often it feints instead of its main move
+  feintChance: 0.05,                        // how often it feints instead of its main move
   hardHit: 3, flinchChance: 0.1,            // flinch (Block) after a hit this hard
-  guardChance: 0.4,                         // Block when the player keeps striking one spot
+  guardChance: 0.5,                         // Block when the player keeps striking one spot
   breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3,
              chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },   // its block-breaker
   noRetreat: false,                         // true for a boss fight the player can't Retreat from
@@ -273,7 +273,7 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 - **Random buttons:** presses any button it can, mostly on the page in front of it (page 1, the attacks, 70% of the time; the last page, Pray, Item, Block, 20%; the abilities 10%).
 - **After a typical trial:** the cheapest Gorge option without the racial ability (Study the knots, WIS 6 against 7): WIS at 0 and Dazed.
 - None of the simulated players Retreat, so Retreat doesn't change these numbers.
-- For reference, an **expert** who knows every pattern and feint wins 100% against the werewolf and 89–95% against the knight (see Stalling below).
+- For reference, an **expert** who knows every pattern and feint wins 100% against the werewolf and 91–97% against the knight (see Stalling below).
 
 **Difficulty targets:** attentive player wins 75–85% (about 1 win in 4 a scrape, under 20% of total stamina left; flawless wins, under 10% lost, under 1 in 20); new player wins 35–55%; random buttons win 10–25%; fights last 10–20 exchanges. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
 
@@ -281,40 +281,40 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| Attentive player wins | 82% / 73% (average 78%) | 81% / 75% (average 78%) |
-| Winners usually keep | 39% / 35% of total stamina | 46% / 40% |
-| Scrapes (under 20% left) | 26% / 26% of wins | 18% / 20% |
-| Flawless (under 10% lost) | 1% / 1% | 3% / 2% |
-| Fight length (attentive) | 13 / 13 exchanges (middle half 9–15) | 14 / 13 exchanges (middle half 7–18) |
-| Attentive Blocks / broken | 11% / 17% of exchanges; 4% of its Blocks broken | 21% / 22%; 5–6% broken |
-| Clashes (attentive) | 2.5 per fight; it wins 49–53% | 1.8 per fight; it wins 44–45% |
-| New player wins | 54% / 34% (average 44%), 17–19 exchanges | 46% / 32% (average 39%), 17–19 exchanges |
-| New player Blocks / broken | 24% of exchanges; 10–11% broken | 30%; 12–13% broken |
-| Random buttons win | 29% / 19% (average 24%), 12–15 exchanges | 28% / 21% (average 24%), 14–16 exchanges |
-| Random buttons Block / broken | 7% of exchanges; 5% broken | 19–21% (it often holds the out-of-reach dagger); 12% broken |
+| Attentive player wins | 81% / 67% (average 74%) | 81% / 70% (average 75%) |
+| Winners usually keep | 39% / 30% of total stamina | 42% / 35% |
+| Scrapes (under 20% left) | 26% / 31% of wins | 21% / 23% |
+| Flawless (under 10% lost) | under 1% | 3% |
+| Fight length (attentive) | 13 exchanges (middle half 10–15) | 13–14 exchanges (middle half 8–18) |
+| Attentive Blocks / broken | 10% / 14% of exchanges; 4–5% of its Blocks broken | 20–21%; 5% broken |
+| Clashes (attentive) | 2.5 per fight; it wins 48–49% | 1.8 per fight; it wins 43–45% |
+| New player wins | 51% / 34% (average 43%), 17–19 exchanges | 44% / 30% (average 37%), 16–18 exchanges |
+| New player Blocks / broken | 24–25% of exchanges; 10–11% broken | 30%; 12–13% broken |
+| Random buttons win | 30% / 20% (average 25%), 12–15 exchanges | 27% / 19% (average 23%), 13–16 exchanges |
+| Random buttons Block / broken | 7% of exchanges; 5–6% broken | 19–20% (it often holds the out-of-reach dagger); 12% broken |
 | Block-breakers used | about 1 per fight (attentive), 2 (new player) | about 1 (attentive), 2 (new player) |
-| Enemy Blocks | about 1 exchange in 17 | about 1 in 5 |
-| Attacks that miss (attentive) | 11%: 5% by chance, 6% situational | 13%: 5% by chance, 8% situational |
+| Enemy Blocks | about 1 exchange in 15 | about 1 in 5 |
+| Attacks that miss (attentive) | 11%: 4–5% by chance, 6–7% situational | 12–13%: 4–5% by chance, 8% situational |
 | Clanks | none (natural weapons) | about 1 in every 2 fights |
 
-**Known shortfalls.** Starting after a trial costs about 6 stamina and the Dazed setback, which drops every player 6–20 points, so no single setting puts both starts inside every band: the attentive player against the werewolf is just under 75% after a trial (73%); random buttons are a little over 25% at full stamina (28–29%); the new player is inside 35–55% at full stamina and just under after a trial (32–34%). Averaged over the two starts, every target holds for both enemies. Scrapes against the knight are about 1 in 5.
+**Known shortfalls.** Starting after a trial costs about 6 stamina and the Dazed setback, which drops every player 10–15 points, so no single setting puts both starts inside every band. Averaged over the two starts the targets hold for both enemies, except the attentive player against the werewolf, at 74% (one point under 75%). At full stamina the random-button player is a little over 25% (27–30%); after a trial the attentive player is under 75% (67–70%) and the new player under 35% (30–34%). Chance misses run about 1 in 20 (target about 1 in 15).
 
-**Stalling.** A player who knows every pattern (the expert) wins 89–95% against the knight but Blocks in 38% of exchanges and drags the fight to about 37 exchanges: it Blocks the knight's heavy swings, lets each Block refill a little, and only rarely lets the Shield Bash catch it (2% of its Blocks). Realistic players don't do this (13–19 exchanges), but it is a stalling strategy to watch in playtesting; a smaller Block refill, or a refill only when the Block actually stops an attack, would close it.
+**Stalling.** A Block now refills only when it stops an attack, but that didn't end stalling: the expert (who knows every pattern) still wins 91–97% against the knight by Blocking about 42% of exchanges, and those fights last about 41 exchanges (most 44–49). The refill wasn't the cause: the knight's swings are slow, heavy, and predictable, so a pattern-knower Blocks nearly every one, and after it is Blocked the knight's usual move is a Block of its own, so neither side lands much until a feint or the Shield Bash comes. Against the werewolf the expert doesn't stall (7 exchanges). Realistic players don't stall either (12–19 exchanges). Swapping the knight's after-Blocked step to strike back low made the expert win less (73% / 41%) without shortening its fights (about 30 exchanges), so it was not kept. Options for a later pass: the block-breaker coming round sooner after repeated Blocks, a lower chance that the knight answers a Block with a Block, or Blocks that wear the blocker's WIS faster.
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 3 / 2 / 3 |
+| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 4 / 2 / 3 |
 | Damage bonus | none | +1 to every hit |
 | Hits | Claws 2, Bite 3; Pounce 3 (unblockable) | Greatsword 5; Shield Bash 4 (unblockable) |
 | Block-breaker | Pounce: claws → Legs, Swift, +1, 3-exchange cooldown | Shield Bash: shield → Left, Fair, +1, 3-exchange cooldown |
 | Block-breaker chance when ready | 5%; 30% after you Block; 70% after two Blocks running | same |
 | Clash habit (goes its pattern's Clash direction) | 90% | 70% |
-| Feint chance | 10% | 25% |
+| Feint chance | 5% | 25% |
 | Luck (for misses) | 6 | 6 |
 | WIS + FAI (for tells) | 2 + 2 = 4 | 2 + 3 = 5 |
 | Neutral captions | “The werewolf paces, watching you.” · “It circles, low and silent.” · “Its breath steams in the cold air.” · “It sways, claws flexing.” | “The knight stands still, blade ready.” · “Its visor gives nothing away.” · “Old armor creaks as it shifts its weight.” · “Dust drifts down around it.” |
 | Flinch (a Block) | 10% after a hit of 3 or more | 10% after a hit of 3 or more |
-| Guard (a Block) | 40% when you strike one spot in 2 of your last 3 turns | 20% when you strike one spot in 2 of your last 3 turns |
+| Guard (a Block) | 50% when you strike one spot in 2 of your last 3 turns | 20% when you strike one spot in 2 of your last 3 turns |
 | Range | Close | Approach |
 | Weapons | Claws (Swift, Light, drains AGI): Low Rake → Legs, Left Swipe → Left, Right Swipe → Right, Pounce → Legs; Bite (Fair, Medium, drains STR): Bite → Head, Leg Bite → Legs; both natural: they Clash but never Clank | Greatsword (Drawn, Heavy, drains STR): Overhead → Head, Sweeping Cut → Right, Low Sweep → Legs; Shield (Fair, Light, drains STR): Shield Bash → Left; both hard: they can Clank |
 | Armor | None | Medium head, Light body and legs |
@@ -325,7 +325,7 @@ In simulated play the werewolf Blocks in about 1 exchange in 17, and the barrow 
 
 **Enemy patterns** (steps loop in order; a `when` jumps to that step)
 
-Every step has a **main** move and one or two **feints**. The enemy makes the main move unless it feints (20% of the time for the werewolf, 25% for the knight, split evenly between a step's feints). Nothing on screen gives the move away: a player relies on knowing the pattern, plus any tell a source gives (“It's avoiding your legs” at werewolf step 1 means the feint, Claws → Left). Moves marked **Block** stop every attack that exchange: Pray, use an Item, or Block yourself instead.
+Every step has a **main** move and one or two **feints**. The enemy makes the main move unless it feints (5% of the time for the werewolf, 25% for the knight, split evenly between a step's feints). Nothing on screen gives the move away: a player relies on knowing the pattern, plus any tell a source gives (“It's avoiding your legs” at werewolf step 1 means the feint, Claws → Left). Moves marked **Block** stop every attack that exchange: Pray, use an Item, or Block yourself instead.
 
 | Enemy | Step | Main move | Feints |
 | --- | --- | --- | --- |
