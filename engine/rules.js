@@ -319,7 +319,7 @@ export function lowestPool(character) {
   return best;
 }
 
-// A Block refills the lowest bar by percentage: 10% of that bar's total,
+// A Block that stops an attack refills the lowest bar by percentage: 10% of that bar's total,
 // rounded up, at least 1, never above the total. stamina and totals are
 // maps {STR, AGI, WIS, FAI}. Returns { attr, amount } (amount 0 if it is full).
 export const BLOCK_REFILL = 0.1;

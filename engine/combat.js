@@ -754,9 +754,11 @@ export function submitAction(characterIn, combatIn, choice) {
     playerGainsTNT(ctx.c, cb, 'offBalance', lines);
   }
 
-  // Every Block steadies the blocker: 10% of its lowest bar's total (by share).
-  if (action === 'block' && !isDefeated(staminaOf(ctx.c))) {
-    cb.stats.playerBlocks += 1;
+  // A Block that stopped an attack steadies the blocker: 10% of its lowest
+  // bar's total (by share). A Block when nothing came still protects, but
+  // refills nothing.
+  if (action === 'block') cb.stats.playerBlocks += 1;
+  if (action === 'block' && ctx.playerStopped && !isDefeated(staminaOf(ctx.c))) {
     const totals = attrTotals(ctx.c);
     const rf = blockRefill(staminaOf(ctx.c), totals);
     if (rf.amount > 0) {
@@ -765,8 +767,8 @@ export function submitAction(characterIn, combatIn, choice) {
       events.push({ type: 'refill', who: 'player', attr: rf.attr, amount: rf.amount });
     }
   }
-  if (mv.action === 'block' && !isDefeated(E.stamina)) {
-    cb.stats.enemyBlocks += 1;
+  if (mv.action === 'block') cb.stats.enemyBlocks += 1;
+  if (mv.action === 'block' && ctx.enemyStopped && !isDefeated(E.stamina)) {
     const rf = blockRefill(E.stamina, E.totals);
     if (rf.amount > 0) {
       E.stamina = { ...E.stamina, [rf.attr]: E.stamina[rf.attr] + rf.amount };
@@ -795,6 +797,7 @@ function resolvePlayer(ctx, o) {
       const br = blockResult(dmg, o.enemyBlockMod);
       dmg = br.taken;
       blocked = true;
+      ctx.enemyStopped = true;                                  // its Block caught an attack: it refills
       ctx.events.push({ type: 'block', who: 'enemy', target: o.target });
       if (dmg === 0) lines.push(`It blocks ${what}.`);
     }
@@ -935,6 +938,7 @@ function resolveEnemy(ctx, o) {
   if (o.playerBlocking && !mv.unblockable) {
     const br = blockResult(dmg, o.playerBlockMod);
     E.wasBlocked = true;
+    ctx.playerStopped = true;                                   // your Block caught an attack: it refills
     const wid = ctx.c.gear.ready[cb.player.weaponIndex];
     if (wid) ctx.c.durability = wearItem(ctx.c.durability, wid);
     ctx.events.push({ type: 'block', who: 'player', target: o.target });
@@ -1045,8 +1049,11 @@ export function retreatMove(combat) {
 // pattern lands as the player goes; Block doesn't apply, and it can't miss).
 // combat.outcome becomes 'retreat' (not a defeat), or 'defeat' if the hit ends
 // it. Enemies marked noRetreat (bosses) can't be Retreated from.
+// A lucky attempt (choice.lucky, while a Fortune opening shows): any lucky
+// number and the player slips away before the enemy strikes, with no free
+// hit; none and it is a normal Retreat (no extra penalty, no Off-Balance).
 // Returns { character, combat, lines, events }.
-export function retreat(characterIn, combatIn) {
+export function retreat(characterIn, combatIn, { lucky = false } = {}) {
   if (combatIn.outcome) throw new Error('The fight is over.');
   if (combatIn.pendingClash) throw new Error('A Clash is waiting for a direction.');
   const enemy = getEnemy(combatIn.enemyId);
@@ -1056,8 +1063,19 @@ export function retreat(characterIn, combatIn) {
   const lines = ['You turn and run.'];
   const events = [];
   const ctx = { c, cb, enemy, step: stepFor(cb), mv: moveFor(cb), ability: null, lines, rng: createRng(cb.rngState), lucky: null, events };
-  const mv = retreatMove(cb);
-  resolveEnemy(ctx, { weaponId: mv.weapon, target: mv.target, enemyAttackMod: null, move: mv, playerBlocking: false, free: true });
+  let slipped = false;
+  if (lucky && cb.current.fortune.open) {
+    const rolls = rollLuckyDice(luckOf(c), ctx.rng);
+    const res = luckyResult(rolls, c.luckyNumber);
+    cb.current.fortune.open = false;
+    const shown = rolls.map(r => `d${r.sides}: ${r.value}`).join(', ');
+    slipped = res.success;
+    lines.push(slipped ? `Lucky! (${shown}) You slip away before it can strike.` : `No luck. (${shown})`);
+  }
+  if (!slipped) {
+    const mv = retreatMove(cb);
+    resolveEnemy(ctx, { weaponId: mv.weapon, target: mv.target, enemyAttackMod: null, move: mv, playerBlocking: false, free: true });
+  }
   cb.player.history.push({ action: 'retreat', target: null });
   cb.rngState = ctx.rng.getState();
   if (isDefeated(staminaOf(ctx.c))) {

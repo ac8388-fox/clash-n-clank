@@ -1135,14 +1135,14 @@ baseTest('Block-breaker cooldown: it never goes below ready', () => noChanceMiss
   let s = fight();
   for (let i = 0; i < 4; i++) { s = act(s, { action: 'block' }); eq(readyIn(s), 0); }
 })));
-baseTest('Block-breaker: unblockable – it breaks through a Block; the Block still refills', () => noChanceMisses(() => {
+baseTest('Block-breaker: unblockable – it breaks through a Block, so that Block refills nothing', () => noChanceMisses(() => {
   const s = withBreakerChance(1, () => fight());
-  s.c.attrs.FAI.stamina = 1;                                   // the lowest share, so the refill goes here
+  s.c.attrs.FAI.stamina = 1;                                   // the lowest share: a refill would go here
   const r = act(s, { action: 'block' });
   ok(r.lines.some(l => l === 'Pounce breaks through your Block!'), r.lines.join(' | '));
   const claw = 1 + Math.floor(WOLF.AGI / 5) + ENEMIES.werewolf.damageBonus + ENEMIES.werewolf.breaker.bonus;
   eq(r.c.attrs.AGI.stamina, 6 - claw, 'a strong claw at your legs');
-  eq(r.c.attrs.FAI.stamina, 2, 'the Block still steadies you');
+  eq(r.c.attrs.FAI.stamina, 1, 'it stopped nothing, so no refill');
   eq(r.cb.stats.blocksBroken, 1);
 }));
 baseTest('Block-breaker: more likely after you Block, and never while it is cooling down', () => {
@@ -1191,4 +1191,53 @@ test('Retreat: an enemy marked noRetreat can’t be Retreated from (for bosses; 
     throws(() => C.retreat(s.c, s.cb));
   } finally { delete ENEMIES.werewolf.noRetreat; }
   eq(C.availableActions(fight().c, fight().cb).page1[4], { id: 'retreat', name: 'Retreat', enabled: true });
+});
+
+test('Block refills only when it stops an attack: Blocking when the enemy doesn’t attack refills nothing', () => {
+  const s = force(act(fight(), { action: 'pray' }), 'w2-guard');   // it Blocks too: nothing comes at you
+  s.c.attrs.WIS.stamina = 2;
+  const r = act(s, { action: 'block' });
+  eq(r.c.attrs.WIS.stamina, 2, 'protected, but no refill');
+  ok(!r.lines.some(l => l.startsWith('Blocking steadies you')), r.lines.join(' | '));
+  const hit = force(fight(), 'w1-legs'); hit.c.attrs.WIS.stamina = 2;
+  eq(act(hit, { action: 'block' }).c.attrs.WIS.stamina, 3, 'a Block that stops its claws refills');
+});
+test('Enemy Blocks follow the same rule: they refill only when they stop your attack', () => {
+  const s = force(act(fight(), { action: 'pray' }), 'w2-guard');
+  s.cb.enemy.stamina = { ...s.cb.enemy.stamina, FAI: 0 };
+  eq(act(s, { action: 'pray' }).cb.enemy.stamina.FAI, 0, 'you didn’t attack: no refill');
+  eq(act(s, { action: 'attack', attackId: 'slash' }).cb.enemy.stamina.FAI, 1, 'it stopped your Slash: +10% of FAI 2, rounded up');
+});
+
+// Find a fight whose first exchange shows a Fortune opening, where a lucky Retreat succeeds (or fails).
+function luckyRetreat(want) {
+  for (let seed = 1; seed < 20000; seed++) {
+    const c = practiceFighter();
+    const cb = C.startCombat(c, 'werewolf', { seed });
+    if (!cb.current.fortune.open || C.moveFor(cb).action !== 'attack') continue;
+    const r = C.retreat(c, cb, { lucky: true });
+    if (r.lines[1].startsWith('Lucky!') === want) return { c, cb, r };
+  }
+  throw new Error('no seed');
+}
+test('Retreat, lucky: any lucky number and you slip away before it strikes – no free hit', () => {
+  const { c, r } = luckyRetreat(true);
+  eq(r.combat.outcome, 'retreat');
+  eq(staminaOf(r.character), staminaOf(c), 'no free hit');
+  ok(r.lines[1].includes('You slip away before it can strike.'), r.lines.join(' | '));
+  ok(!r.events.some(e => e.type === 'hit'));
+});
+test('Retreat, lucky: no lucky number and it is a normal Retreat – the free hit lands, nothing more', () => {
+  const { c, cb, r } = luckyRetreat(false);
+  eq(r.combat.outcome, 'retreat');
+  ok(r.lines[1].startsWith('No luck.'), r.lines.join(' | '));
+  const plainRetreat = C.retreat(c, cb);
+  eq(staminaOf(r.character), staminaOf(plainRetreat.character), 'the same free hit as a normal Retreat');
+  eq(r.combat.player.conditions, cb.player.conditions, 'no Off-Balance on top');
+});
+test('Retreat, lucky: without a Fortune opening it is a normal Retreat (no dice)', () => {
+  const s = force(fight(), 'w1-legs');                      // force() closes the opening
+  const r = C.retreat(s.c, s.cb, { lucky: true });
+  ok(!r.lines.some(l => l.startsWith('Lucky!') || l.startsWith('No luck.')));
+  eq(r.character.attrs.AGI.stamina, 6 - CLAW);
 });

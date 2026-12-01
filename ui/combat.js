@@ -146,7 +146,8 @@ export function combatView(ctx) {
       left: { label: 'Item', sub: item.enabled ? `Draught ×${item.detail.split('×')[1]}` : 'none left', icon: 'item', enabled: item.enabled, run: () => act.fight({ action: 'item' }) },
       // Retreat: one free hit as you go, then back to where you came from.
       right: acts.page1[4].enabled
-        ? { label: 'Retreat', sub: `free hit · back to ${getEvent(g.world.from || 'crossroads').name}`, icon: 'leave', run: () => act.retreat() }
+        ? { label: 'Retreat', icon: 'leave', run: () => act.retreat(),
+            sub: ui.armed && fortune.open ? 'lucky: no free hit' : `free hit · back to ${getEvent(g.world.from || 'crossroads').name}` }
         : { label: 'Retreat', sub: 'no retreat', icon: 'leave', enabled: false },
     };
   } else {

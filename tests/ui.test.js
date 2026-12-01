@@ -32,3 +32,14 @@ test('Carousel: attacks first, abilities in the middle, Pray / Item / Block / Re
   eq(fwd(n - 1), 0, 'past the last page is page 1');
   eq(combatView({ g, ui: { page: 0, armed: false }, act }).dots, { n, i: 0 });
 });
+
+test('Retreat button: shows "lucky: no free hit" while the Fortune star is armed', () => {
+  const c = practiceFighter();
+  const combat = startCombat(c, 'werewolf', { seed: 1 });
+  combat.current.fortune = { open: true, hint: 'x' };
+  const g = { character: c, combat, world: { from: 'crossroads' }, lines: [] };
+  const act = new Proxy({}, { get: () => () => {} });
+  const last = pageCount(c) - 1;
+  eq(combatView({ g, ui: { page: last, armed: true }, act }).diamond.right.sub, 'lucky: no free hit');
+  eq(combatView({ g, ui: { page: last, armed: false }, act }).diamond.right.sub, 'free hit · back to Crossroads');
+});

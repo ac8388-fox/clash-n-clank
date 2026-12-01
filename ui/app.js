@@ -152,10 +152,11 @@ const act = {
   // Retreat: one free hit as you go, then back to where you came from.
   retreat() {
     let r;
-    try { r = retreat(g.character, g.combat); }
+    const lucky = ui.armed && g.combat.current.fortune.open;   // armed star: a lucky Retreat
+    try { r = retreat(g.character, g.combat, { lucky }); }
     catch (e) { say([e.message]); return; }
     g.character = r.character; g.combat = r.combat;
-    ui.armed = false; ui.page = 0; ui.dice = null;
+    ui.armed = false; ui.page = 0; ui.dice = diceFrom(r.lines, g.character.luckyNumber);
     ui.fx = { id: ++fxCount, events: r.events || [] };
     say(r.lines);
     afterExchange();
