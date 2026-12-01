@@ -39,7 +39,7 @@ export function createCharacter({ name, raceId, luckyNumber, occupationId }) {
       armor: { head: null, body: 'leatherJerkin', hands: null, legs: null },
       shield: null,
     },
-    pack: [{ itemId: 'herbalDraught', qty: 2 }],
+    pack: [{ itemId: 'herbalDraught', qty: 3 }],
     durability: { sword: START_DURABILITY, dagger: START_DURABILITY, leatherJerkin: START_DURABILITY },
     racialReady: true,
     cooldowns: {},

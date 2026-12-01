@@ -70,7 +70,7 @@ test('Starting gear: sword and dagger ready, leather jerkin, 2 herbal draughts',
   const c = human();
   eq(c.gear.ready.slice(0, 2), ['sword', 'dagger']);
   eq(c.gear.armor.body, 'leatherJerkin');
-  eq(c.pack, [{ itemId: 'herbalDraught', qty: 2 }]);
+  eq(c.pack, [{ itemId: 'herbalDraught', qty: 3 }]);
 });
 
 // --- Weapon damage ----------------------------------------------------------

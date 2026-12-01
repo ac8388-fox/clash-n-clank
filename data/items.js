@@ -43,8 +43,8 @@ export const ARMOR = {
 };
 
 export const CONSUMABLES = {
-  // Refills every bar by 10% of its total (rounded up, at least 1), never above the total.
-  herbalDraught: { id: 'herbalDraught', name: 'Herbal draught', speed: 'Fair', effect: { kind: 'refillAll', share: 0.1 } },
+  // Refills every bar by 30% of its total (rounded up, at least 1), never above the total.
+  herbalDraught: { id: 'herbalDraught', name: 'Herbal draught', speed: 'Fair', effect: { kind: 'refillAll', share: 0.3 } },
 };
 
 // A weapon's attacks: the main one, one by id, or the one aimed at a spot.

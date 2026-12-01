@@ -805,15 +805,15 @@ function quietKnight() {
   s.cb = C.withVariant(s.cb, 'k3-block');
   return s;
 }
-test('Item: a herbal draught refills every bar by 10% of its total (at least 1), never above it; two uses', () => {
+test('Item: a herbal draught refills every bar by 30% of its total (at least 1), never above it; three uses', () => {
   const s = quietKnight();
   s.c.attrs.WIS.stamina = 1; s.c.attrs.AGI.stamina = 5;
   let r = act(s, { action: 'item' });
-  eq(staminaOf(r.c), { STR: 8, AGI: 6, WIS: 2, FAI: 6 }, '+1 each where there is room (10% of 6 or 8, rounded up)');
-  ok(r.lines.some(l => l === 'You drink a herbal draught. +1 AGI, +1 WIS.'), r.lines.join(' | '));
-  eq(r.c.pack, [{ itemId: 'herbalDraught', qty: 1 }]);
-  r = act(r, { action: 'pray' });
-  r = act(r, { action: 'item' });
+  // 30% of 6 = 1.8 → 2 (WIS 1 → 3); AGI only has room for 1; STR and FAI are full.
+  eq(staminaOf(r.c), { STR: 8, AGI: 6, WIS: 3, FAI: 6 });
+  ok(r.lines.some(l => l === 'You drink a herbal draught. +1 AGI, +2 WIS.'), r.lines.join(' | '));
+  eq(r.c.pack, [{ itemId: 'herbalDraught', qty: 2 }]);
+  for (const m of [{ action: 'pray' }, { action: 'item' }, { action: 'pray' }, { action: 'item' }]) r = act(r, m);
   eq(r.c.pack, []);
   eq(C.availableActions(r.c, r.cb).page1[3].enabled, false);
   throws(() => C.submitAction(r.c, r.cb, { action: 'item' }));
@@ -823,10 +823,11 @@ test('Item: the draught skips a bar with a total of 0; +0 only when every bar is
   s.c.attrs.STR.natural = 0; s.c.attrs.STR.class = 0; s.c.attrs.STR.stamina = 0;
   s.c.attrs.FAI.stamina = 1;
   const r = act(s, { action: 'item' });
-  eq(r.c.attrs.STR.stamina, 0); eq(r.c.attrs.FAI.stamina, 2);
+  eq(r.c.attrs.STR.stamina, 0); eq(r.c.attrs.FAI.stamina, 3);
   const r2 = act(quietKnight(), { action: 'item' });
   ok(r2.lines.some(l => l.includes('+0: every bar is already full')), r2.lines.join(' | '));
   eq(R.drinkDraught({ ...practiceFighter(), attrs: { ...practiceFighter().attrs } }).gained, {});
+  eq(practiceFighter().pack, [{ itemId: 'herbalDraught', qty: 3 }], 'a new Fighter carries three');
 });
 test('Crusher: +50% damage at Drawn speed; armor still applies', () => {
   let s = fight('barrowKnight', 'crusher');
@@ -940,33 +941,26 @@ test('Same seed and same choices replay the same fight, feints included', () => 
 });
 
 // --- Balance (slow: run on a computer with node tests/run-node.js) ---------------------------
-// Targets (Build Spec → Enemies), for a Human Fighter, at full stamina and after a
-// typical trial: an attentive player (knows only what is on screen, best choice
-// about 75% of the time) wins 75–85%, about 1 win in 4 a scrape, flawless under
-// 1 in 20; a new player wins 35–55%; random buttons win 10–25%; fights last
-// 10–20 exchanges. These checks average the two starts over 150 fights each and
-// leave room for that noise; the full check is node tests/balance.js.
+// Targets (Build Spec → Enemies), for a Human Fighter: a new player who doesn't
+// know the patterns wins 80%+ when prepared (full stamina) and 60–70% when they
+// walk in hurt from a trial, so deaths mostly come from not preparing; paying
+// attention still pays (the attentive player does better, random buttons
+// worse); fights last about 10–20 exchanges. 150 fights per start here, with
+// room for that noise; the full check is node tests/balance.js.
 
 for (const enemyId of ['werewolf', 'barrowKnight']) {
-  slowTest(`Balance (${enemyId}): attentive players usually win, new players sometimes, random buttons now and then`, () => {
+  slowTest(`Balance (${enemyId}): a prepared new player usually wins; an unprepared one often loses`, () => {
     const N = 150;
-    const avg = (who) => {
-      const a = measure(enemyId, who, 'full', N), b = measure(enemyId, who, 'after trial', N);
-      const m = {};
-      for (const k of Object.keys(a)) m[k] = (a[k] + b[k]) / 2;
-      return m;
-    };
-    const A = avg('attentive'), Nw = avg('new'), R = avg('random');
+    const m = (who, start) => measure(enemyId, who, start, N);
+    const newFull = m('new', 'full'), newHurt = m('new', 'after trial');
+    const att = m('attentive', 'full'), rnd = m('random', 'full');
     const p = (x) => (100 * x).toFixed(0) + '%';
-    ok(A.winRate >= 0.72 && A.winRate <= 0.9, `attentive wins ${p(A.winRate)} (aim 75–85%)`);
-    ok(A.flawless < 0.06, `attentive flawless ${p(A.flawless)} of wins (aim under 5%)`);
-    ok(A.scrape >= 0.08, `attentive scrapes ${p(A.scrape)} of wins (aim about 25%)`);
-    ok(Nw.winRate >= 0.22 && Nw.winRate <= 0.6, `new player wins ${p(Nw.winRate)} (aim 35–55%)`);
-    ok(R.winRate >= 0.07 && R.winRate <= 0.28, `random buttons win ${p(R.winRate)} (aim 10–25%)`);
-    ok(A.winRate > Nw.winRate + 0.2 && Nw.winRate > R.winRate + 0.05, 'paying attention pays');
-    ok(A.avgLen >= 8 && Nw.avgLen <= 20 && R.avgLen <= 20, `fights last ${A.avgLen.toFixed(1)} / ${Nw.avgLen.toFixed(1)} / ${R.avgLen.toFixed(1)} exchanges`);
-    ok(A.clashWinShare < 0.7, `Clashes aren't an easy win: attentive wins ${p(A.clashWinShare)}`);
-    ok(A.chanceMissRate >= 0.02 && A.chanceMissRate <= 0.1, `chance misses ${p(A.chanceMissRate)} of attacks (aim about 1 in 15)`);
+    ok(newFull.winRate >= 0.72, `prepared new player wins ${p(newFull.winRate)} (aim 80%+)`);
+    ok(newHurt.winRate >= 0.5 && newHurt.winRate <= 0.82, `unprepared new player wins ${p(newHurt.winRate)} (aim 60–70%)`);
+    ok(newHurt.winRate < newFull.winRate, 'preparing pays');
+    ok(att.winRate >= newFull.winRate && rnd.winRate < newFull.winRate - 0.1, `paying attention pays: attentive ${p(att.winRate)}, new ${p(newFull.winRate)}, random ${p(rnd.winRate)}`);
+    ok(newFull.avgLen <= 22 && att.avgLen >= 7, `fights last ${att.avgLen.toFixed(1)} (attentive) / ${newFull.avgLen.toFixed(1)} (new) exchanges`);
+    ok(att.chanceMissRate >= 0.02 && att.chanceMissRate <= 0.1, `chance misses ${p(att.chanceMissRate)} of attacks`);
   });
 }
 

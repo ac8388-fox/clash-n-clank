@@ -111,7 +111,7 @@ export const ENEMIES = {
     art: 'barrow-knight',
     range: 'Approach',
     line: 'Turn back.',
-    attrs: { STR: 5, AGI: 4, WIS: 2, FAI: 3 },
+    attrs: { STR: 5, AGI: 2, WIS: 2, FAI: 2 },
     damageBonus: 1,
     feintChance: 0.25,
     luck: 6,

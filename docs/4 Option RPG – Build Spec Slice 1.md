@@ -241,7 +241,7 @@ Five events, two trials, two enemies, and one class are enough to exercise every
 | Sword | Approach, Medium, drains STR, sharp. Attacks: **Slash → Right** (main, Fair), Backhand → Left (Fair), Thrust → Head (Swift, 1 less damage), Low Cut → Legs (Fair) |
 | Dagger | Close, Light (each hit 1 less than the sword's), drains AGI, sharp, throwable. Attacks, all Swift: **Stab → Left** (main), Slash → Right, Jab → Head (1 less again), Hamstring → Legs |
 | Leather jerkin | Body, Light |
-| Herbal draught × 2 | Item action (Fair): every bar +10% of that bar's total, rounded up (at least 1 each), never above the total; +0 only when every bar is full |
+| Herbal draught × 3 | Item action (Fair): every bar +30% of that bar's total, rounded up (at least 1 each), never above the total; +0 only when every bar is full |
 
 **World map**
 
@@ -279,7 +279,7 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 - None of the simulated players Retreat, so Retreat doesn't change these numbers.
 - For reference, an **expert** who knows every pattern and feint wins 100% against the werewolf and 91–97% against the knight (see Stalling below).
 
-**Difficulty targets:** attentive player wins 75–85% (about 1 win in 4 a scrape, under 20% of total stamina left; flawless wins, under 10% lost, under 1 in 20); new player wins 35–55%; random buttons win 10–25%; fights last 10–20 exchanges. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
+**Difficulty targets:** fights are hard but fair: a death should come from a poor choice or poor preparation, not from a fight that can't be won. A **new player** who doesn't know the patterns wins **80% or more when prepared** (full stamina) and **60–70% when they walk in hurt** from a trial. Paying attention still pays: the attentive player wins more, random buttons less. Fights last about 10–20 exchanges. Preparation is what tips the balance, so it is made worth having (three draughts that each refill 30% of every bar) rather than the enemies being made weak; only the knight lost a little stamina. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
 
 **Simulated results** (1,200 fights each; `node tests/balance.js 1200`), full stamina / after a typical trial:
 
@@ -307,7 +307,7 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 4 / 2 / 3 |
+| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 2 / 2 / 2 |
 | Damage bonus | none | +1 to every hit |
 | Hits | Claws 2, Bite 3; Pounce 3 (unblockable) | Greatsword 5; Shield Bash 4 (unblockable) |
 | Block-breaker | Pounce: claws → Legs, Swift, +1, 3-exchange cooldown | Shield Bash: shield → Left, Fair, +1, 3-exchange cooldown |
@@ -315,7 +315,7 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 | Clash habit (goes its pattern's Clash direction) | 90% | 70% |
 | Feint chance | 5% | 25% |
 | Luck (for misses) | 6 | 6 |
-| WIS + FAI (for tells) | 2 + 2 = 4 | 2 + 3 = 5 |
+| WIS + FAI (for tells) | 2 + 2 = 4 | 2 + 2 = 4 |
 | Neutral captions | “The werewolf paces, watching you.” · “It circles, low and silent.” · “Its breath steams in the cold air.” · “It sways, claws flexing.” | “The knight stands still, blade ready.” · “Its visor gives nothing away.” · “Old armor creaks as it shifts its weight.” · “Dust drifts down around it.” |
 | Flinch (a Block) | 10% after a hit of 3 or more | 10% after a hit of 3 or more |
 | Guard (a Block) | 50% when you strike one spot in 2 of your last 3 turns | 20% when you strike one spot in 2 of your last 3 turns |
@@ -430,7 +430,7 @@ Slice 1 is done when a new player can finish the loop on a phone without help, a
 - [ ] Choosing anything takes a half-second hold, with the fill bar inside the button
 - [ ] Block always works: it asks no target and stops every normal attack that exchange; when it actually stops an attack it refills 10% of the lowest bar (by share), even several exchanges running, and when nothing came it refills nothing; enemy Blocks work the same way (they stop every attack you make that exchange, and refill only if they stopped one); Blocks have their own clues; both enemies Block more when you keep striking one spot
 - [ ] Each enemy has a block-breaker (Pounce: Legs, Swift; Shield Bash: Left, Fair): strong, unblockable, 3-exchange cooldown (used on exchange 0, ready on 4; two Blocks running make it ready one exchange early, never below ready); more likely after you Block; its cooldown shows on the name tag (“Pounce ready in 2”, red when ready)
-- [ ] The herbal draught refills every bar by 10% of its total (rounded up, at least 1), never above the total
+- [ ] A new Fighter carries three herbal draughts; each refills every bar by 30% of its total (rounded up, at least 1), never above the total
 - [ ] Retreat (last page, right) leaves the fight back to the place you came from, taking a journey's time; the enemy's next move lands as a free hit (Block doesn't apply); it isn't a defeat; the enemy stays wounded if you come back until you Sleep (and Sleeping heals it too); an enemy can be marked “no retreat” (neither slice enemy is); with a Fortune opening, an armed Retreat is a lucky attempt (any lucky number: away with no free hit; none: a normal Retreat), and the button says “lucky: no free hit”
 - [ ] Every attack and ability has its own target, shown on its button; each weapon covers all four spots, all on page 1, each on the side it hits; abilities on the middle pages; Pray, Item, Block, Retreat on the last page, one swipe back from page 1 (the carousel wraps, and the dots show it); out of reach shows “can't reach”
 - [ ] Repeating the same attack two exchanges running draws a counter (Blocking twice running doesn't; its cost is the block-breaker coming round sooner)
@@ -438,11 +438,13 @@ Slice 1 is done when a new player can finish the loop on a phone without help, a
 - [ ] Overflow follows STR, AGI, WIS, FAI; defeat at all four pools empty
 - [ ] A Fortune opening appears, a lucky attempt rolls the right dice, and both outcomes apply
 - [ ] Attacks can miss: always when Off-Balance, out of reach, or against a target that shifted first; otherwise by a small chance from AGI stamina + Luck (about 1 in 15, never above 1 in 5; Enraged misses more); a successful lucky attempt never misses; misses show in the result line
-- [ ] Paying attention pays: an attentive player (only what is on screen, best choice about 75% of the time) wins about 75–85% of fights, about 1 win in 4 a scrape, flawless wins rarer than 1 in 20; a new player who doesn't know the patterns wins 35–55%; random buttons win 10–25%; fights last about 10–20 exchanges; Clashes can be set up but aren't an easy win
+- [ ] Hard but fair: a new player who doesn't know the patterns wins 80%+ of fights when prepared and 60–70% when walking in hurt; an attentive player wins more, random buttons less; fights last about 10–20 exchanges; Clashes can be set up but aren't an easy win
 - [ ] Combat fatigue, Rest, and Sleep update stamina and traits correctly
 - [ ] Menu, character sheet, and inventory open from their buttons
 - [ ] The Display setting switches between Text and Graphic versions
 - [ ] In Graphic fights the enemy is its own layer: holding a part of the enemy attacks it there (and in a Clash the zones are outlined and pick the direction), results and tells shown on the zones, the fight reacts (flash, recoil, sparks, Clash flash, red edge when you're hit, darkening, Enraged pulse, sinking on defeat), and Reduce motion turns off shakes and recoils
 - [ ] Autosave restores the run after the app is closed
+
+**Design note for a later slice: camping is a risk outside safe places.** Resting or Sleeping somewhere unsafe (a wild Camp, not a town like the Village) should carry a small chance of theft (a draught or other pack item goes missing) or of being found by something nearby. It should be predictable and avoidable rather than random punishment: the risk is shown before choosing (“Camp here: exposed”), it rises at Night and near a live enemy, and the player can lower it (sleep in town, keep watch, a Shepherd's Keep Watch, a Mason's Stronghold). As with fights, a loss should follow from a choice the player could have made differently.
 
 **Out of scope for Slice 1:** guild entry and other classes, specializations, occupation abilities and leveling, legacy, the map screen's contents, NPCs and affection, drinks and tolerance, racial abilities in combat, ranged combat and positions beyond Close and Approach, durability repair, and shops.

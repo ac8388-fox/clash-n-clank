@@ -334,16 +334,17 @@ export function blockRefill(stamina, totals) {
   return { attr: best, amount: Math.max(0, Math.min(add, totals[best] - stamina[best])) };
 }
 
-// The herbal draught refills every bar by 10% of that bar's total, rounded up
-// (at least 1 each), never above the total. Returns { character, gained: {attr: n} }.
+// A draught refills every bar by its share of that bar's total (the herbal
+// draught: 10%), rounded up (at least 1 each), never above the total.
+// Returns { character, gained: {attr: n} }.
 export const DRAUGHT_REFILL = 0.1;
-export function drinkDraught(character, times = 1) {
+export function drinkDraught(character, times = 1, share = DRAUGHT_REFILL) {
   const c = clone(character);
   const gained = {};
   for (const k of ATTRS) {
     const total = attrTotal(c, k);
     if (total <= 0) continue;
-    const add = Math.max(1, Math.ceil(total * DRAUGHT_REFILL)) * times;
+    const add = Math.max(1, Math.ceil(total * share)) * times;
     const before = c.attrs[k].stamina;
     c.attrs[k].stamina = Math.min(total, before + add);
     if (c.attrs[k].stamina > before) gained[k] = c.attrs[k].stamina - before;

@@ -848,11 +848,11 @@ function resolvePlayer(ctx, o) {
   }
 
   if (o.action === 'item') {
-    // Every bar +10% of its total (rounded up, at least 1), never above the total.
+    // Every bar + its share of its total (herbal draught: 30%; rounded up, at least 1), never above the total.
     const p = ctx.c.pack.find(x => x.itemId === 'herbalDraught');
     p.qty -= 1;
     if (p.qty <= 0) ctx.c.pack = ctx.c.pack.filter(x => x !== p);
-    const d = drinkDraught(ctx.c, mult);
+    const d = drinkDraught(ctx.c, mult, CONSUMABLES.herbalDraught.effect.share);
     ctx.c = d.character;
     const got = ATTRS.filter(k => d.gained[k]).map(k => `+${d.gained[k]} ${k}`);
     lines.push(got.length ? `You drink a herbal draught. ${got.join(', ')}.` : 'You drink a herbal draught. +0: every bar is already full.');
