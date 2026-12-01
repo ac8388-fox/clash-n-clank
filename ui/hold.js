@@ -10,7 +10,8 @@ export { HOLD_MS };
 // The button needs a child element with class "fill" for the progress bar.
 // onProgress(f), if given, is told the fill (0 to 1) too, so another element
 // can fill along with it (the enemy's zone while a target button is held).
-export function attachHold(button, onCommit, { duration = HOLD_MS, onProgress = null } = {}) {
+// onStart(), if given, is called the moment a press begins (a tap highlights).
+export function attachHold(button, onCommit, { duration = HOLD_MS, onProgress = null, onStart = null } = {}) {
   let start = 0, raf = 0, active = false, startX = 0, startY = 0;
   const fill = button.querySelector('.fill');
 
@@ -32,6 +33,7 @@ export function attachHold(button, onCommit, { duration = HOLD_MS, onProgress = 
     if (button.disabled || active) return;
     active = true; start = performance.now(); startX = x; startY = y;
     button.classList.add('holding');
+    if (onStart) onStart();
     raf = requestAnimationFrame(tick);
   };
 
@@ -86,6 +88,8 @@ export function attachKeyboard({ getHold, onPage, onBack, onLucky }) {
 export function attachSwipes(el, { onPage, onBack }) {
   let x0 = 0, y0 = 0, tracking = false;
   el.addEventListener('touchstart', (e) => {
+    // A scrolling text box (character creation details) scrolls instead of swiping.
+    if (e.target.closest && e.target.closest('[data-noswipe]')) { tracking = false; return; }
     const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; tracking = true;
   }, { passive: true });
   el.addEventListener('touchend', (e) => {

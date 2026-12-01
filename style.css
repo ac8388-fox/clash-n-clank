@@ -334,3 +334,19 @@ button { font-family: inherit; color: var(--white); }
 .refillfx { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 5; pointer-events: none;
   font-size: 22px; color: var(--glow); background: var(--black); border: 2px solid var(--glow); padding: 1px 8px; opacity: 0;
   animation: edgeflash .6s ease-out both; }
+
+/* Character creation: the highlighted option's details, above the buttons (scrolls if long). */
+.details { position: absolute; top: 210px; left: 16px; right: 16px; height: 180px; overflow-y: auto; z-index: 2;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.detail { font-size: 18px; line-height: 1.25; padding: 6px 8px; }
+.detail h3 { font-size: 24px; font-weight: normal; margin: 0 0 4px; text-transform: uppercase; color: var(--white); }
+.detail p { margin: 0 0 6px; }
+.detail b { font-weight: normal; color: var(--glow); }
+.detail .attrline { color: var(--white); letter-spacing: 1px; }
+.detail .note { color: var(--grey); }
+[data-display="house"] .details, [data-display="full"] .details { background: rgba(0,0,0,0.88); border: 2px solid var(--white); }
+/* The highlighted option: its label glows and its border turns sky blue. */
+.opt.hl { border-color: var(--glow); }
+.opt.hl .lbl { color: var(--glow); }
+.details.more::after { content: '▼ more'; position: sticky; bottom: 0; float: right; font-size: 15px; color: var(--glow);
+  background: var(--black); padding: 0 4px; }

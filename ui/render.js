@@ -17,6 +17,9 @@
 //   dots: { n, i }, helper, corners: true, dice: [{ sides, value, lucky }]
 //   clash: { tells: [..] }, overlay: { kind: 'menu', items } | { kind: 'panel', html }
 //   toast
+//   details: { up | right | down | left: html }, detailsOn: dir – character creation:
+//          what each option is, shown above the buttons for the highlighted one
+//          (diamond entries with hl: true are highlighted); pressing a button highlights it
 //   enemy: { sprite, box, zones, health, enraged, targeting, ruledOut, safe, fx, falling, zoneRun }
 //          zoneRun: { head | left | right | legs: fn } – holding that zone runs it
 //          (an attack aimed there, a Block there, or a Clash push)
@@ -145,7 +148,7 @@ function nameLine(n) {
 
 function option(dir, o) {
   if (!o) return `<button class="opt ${dir} empty" data-dir="${dir}" disabled aria-hidden="true"></button>`;
-  const cls = ['opt', dir, o.dashed ? 'dashed' : '', (o.label || '').length > 9 ? 'long' : ''].join(' ');
+  const cls = ['opt', dir, o.dashed ? 'dashed' : '', (o.label || '').length > 9 ? 'long' : '', o.hl ? 'hl' : ''].join(' ');
   return `<button class="${cls}" data-dir="${dir}" ${o.zone ? `data-zone="${o.zone}"` : ''} ${o.enabled === false ? 'disabled' : ''} aria-label="${esc(o.label)}${o.sub ? ', ' + esc(o.sub) : ''}">` +
     (o.icon ? icon(o.icon, 38) : '') +
     `<span class="lbl">${esc(o.label)}</span>` + (o.sub ? `<span class="sub">${esc(o.sub)}</span>` : '') +
@@ -171,6 +174,8 @@ export function render(root, view, display, handlers) {
   if (v.bottom && v.bottom.length) parts.push(`<div class="narr bottom${always}">${v.bottom.map(line).join('')}</div>`);
   if (!v.always && v.results) parts.push(`<div class="results">${v.results.map(l => `<div class="${esc(l.cls || '')}">${esc(l.text ?? l)}</div>`).join('')}</div>`);
   if (v.chips && v.chips.length) parts.push(`<div class="chips">${v.chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>`);
+  if (v.details) parts.push(`<div class="details" data-noswipe aria-live="polite">` +
+    DIRS.filter(d => v.details[d]).map(d => `<div class="detail" data-for="${d}"${d === v.detailsOn ? '' : ' hidden'}>${v.details[d]}</div>`).join('') + '</div>');
   if (v.diamond) parts.push(DIRS.map(d => option(d, v.diamond[d])).join(''));
   if (v.center) {
     parts.push(`<p class="prompt${v.center.tap ? ' tap' : ''}" ${v.center.tap ? `data-tap="${esc(v.center.tap)}"` : ''}><span>${v.center.html || esc(v.center.text)}</span></p>`);
@@ -229,12 +234,27 @@ export function render(root, view, display, handlers) {
   const follow = (el) => (f) => { if (el) el.style.transform = `scaleX(${f})`; };
   root.querySelectorAll('.opt').forEach(b => {
     if (b.classList.contains('empty')) return;
-    holds[b.dataset.dir] = attachHold(b, () => handlers.choose(b.dataset.dir), { onProgress: follow(zoneFill(b.dataset.zone)) });
+    // With details (character creation), pressing a button highlights it and shows its details.
+    const onStart = v.details ? () => {
+      root.querySelectorAll('.detail').forEach(x => { x.hidden = x.dataset.for !== b.dataset.dir; });
+      root.querySelectorAll('.opt.hl').forEach(x => x.classList.remove('hl'));
+      b.classList.add('hl');
+      const box = root.querySelector('.details'); if (box) { box.scrollTop = 0; markMore(box); }
+      if (handlers.highlight) handlers.highlight(b.dataset.dir);
+    } : null;
+    holds[b.dataset.dir] = attachHold(b, () => handlers.choose(b.dataset.dir), { onProgress: follow(zoneFill(b.dataset.zone)), onStart });
   });
+  // Long details scroll: show "more" until the bottom is reached.
+  const details = root.querySelector('.details');
+  if (details) { markMore(details); details.addEventListener('scroll', () => markMore(details), { passive: true }); }
   if (foe) foe.querySelectorAll('.zone.live').forEach(z => {
     attachHold(z, () => handlers.zone(z.dataset.zone), { onProgress: follow(btnFill(z.dataset.zone)) });
   });
   return holds;
+}
+
+function markMore(box) {
+  box.classList.toggle('more', box.scrollHeight - box.scrollTop - box.clientHeight > 4);
 }
 
 // Scale the 390 × 844 screen to fit the device.

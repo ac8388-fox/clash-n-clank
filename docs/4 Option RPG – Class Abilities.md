@@ -10,7 +10,7 @@ Every class has five levels with one pick per level, and every specialization re
 
 | Level | Rank | Pick | Upgrades |
 | --- | --- | --- | --- |
-| 1 | Apprentice | 1 of 2 Base abilities | Upgrades at Level 3, then Level 5 |
+| 1 | Apprentice | Both Base abilities | At Level 3 the player chooses one to upgrade; the other upgrades at Level 5 |
 | 2 | Journeyman | 1 of 2 Minor abilities | Upgrades at Level 4 |
 | 3 | Adept | 1 of 2 Major abilities | Upgrades at Level 5 |
 | 4 | Veteran | 1 of 2 Minor abilities | None |
@@ -18,6 +18,7 @@ Every class has five levels with one pick per level, and every specialization re
 
 **Rules**
 
+- Every class starts with both of its Level 1 Base abilities. At Level 3 the player chooses which one to upgrade; the other upgrades at Level 5. (Open question: the ability tables also list a second upgrade at Level 5 for each Base ability, such as Contingency and Devastater; how those fit with this rule is still to be decided.)
 - An upgrade replaces the ability it upgrades and keeps everything the original did.
 - Specializing (Level 3 or later) switches all current and future picks to the specialization. Abilities learned before specializing stay, and at each upgrade point the player takes either the base upgrade or the specialization's alternate.
 - A specialization offer, once earned, stays open unless the player does something to lose it.

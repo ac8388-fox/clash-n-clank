@@ -1,5 +1,5 @@
 // Interface settings (no screen needed).
-import { test, eq } from './harness.js';
+import { test, eq, ok } from './harness.js';
 import { HOLD_SECONDS, HOLD_MS, holdWords } from '../ui/settings.js';
 import { HOLD_MS as HOLD_USED } from '../ui/hold.js';
 
@@ -24,7 +24,7 @@ test('Carousel: attacks first, abilities in the middle, Pray / Item / Block / Re
   const n = pageCount(c);
   eq(n, 3, 'attacks, one ability page, the last page');
   eq(labels(page(0)), { up: 'Thrust', left: 'Backhand', right: 'Slash', down: 'Low Cut' });
-  eq(labels(page(1)), { right: 'Plan B' });
+  eq(labels(page(1)), { up: 'Crusher', right: 'Plan B' }, 'both Level 1 abilities, each on the side it hits');
   eq(labels(page(n - 1)), { up: 'Pray', left: 'Item', right: 'Retreat', down: 'Block' });
   eq(page(n - 1).right.sub, 'free hit · back to Crossroads');
   const back = (i) => (i - 1 + n) % n, fwd = (i) => (i + 1) % n;     // the wrap ui/app.js uses
@@ -42,4 +42,42 @@ test('Retreat button: shows "lucky: no free hit" while the Fortune star is armed
   const last = pageCount(c) - 1;
   eq(combatView({ g, ui: { page: last, armed: true }, act }).diamond.right.sub, 'lucky: no free hit');
   eq(combatView({ g, ui: { page: last, armed: false }, act }).diamond.right.sub, 'free hit · back to Crossroads');
+});
+
+// --- Character creation: every choice is described before it is made ----------------------------
+import { creationView } from '../ui/creation.js';
+import { unlockedBy } from '../data/specializations.js';
+
+const createCtx = (creation, hl = null) => ({ g: { creation }, ui: { hl }, act: new Proxy({}, { get: () => () => {} }) });
+const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('Creation has four steps (race, lucky number, trade, name): no ability step', () => {
+  const steps = ['race', 'lucky', 'occupation', 'name'].map(step =>
+    creationView(createCtx({ step, races: ['human', 'dwarf', 'elf', 'gnome'], occupations: ['knight', 'thief', 'scholar', 'pilgrim'], raceId: 'human', luckyNumber: 2, occupationId: 'knight', name: 'Wren' })).name.right);
+  eq(steps, ['step 1 of 4', 'step 2 of 4', 'step 3 of 4', 'step 4 of 4']);
+});
+test('Race details: attributes, Luck and dice, racial ability in one line, strengths and weaknesses', () => {
+  const v = creationView(createCtx({ step: 'race', races: ['halfling', 'dwarf', 'human', 'dragon'] }, 'up'));
+  const t = text(v.details.up);
+  ok(t.includes('STR 3 · AGI 12 · WIS 3 · FAI 6'), t);
+  ok(t.includes('Luck 12 · 2 lucky dice (d20, d12)'), t);
+  ok(t.includes('Lucky Escape: When an attack or hazard would hit, a chance to slip free entirely.'), t);
+  ok(t.includes('Strong: Agility 12') && t.includes('Weak: Strength 3'), t);
+  ok(t.includes('Pathfinder (good), Traditionalist (bad)'), t);
+  eq(v.detailsOn, 'up'); eq(v.diamond.up.hl, true);
+  ok(text(v.details.down).includes('Luck: 6 (includes +6 for being Human)'), text(v.details.down));
+});
+test('Lucky number step: one line on what it does', () => {
+  const v = creationView(createCtx({ step: 'lucky', raceId: 'human' }, 'right'));
+  ok(text(v.details.right).includes('any die that lands on 2 is a critical'), text(v.details.right));
+  eq(v.detailsOn, 'right');
+});
+test('Trade details: attribute, its ability in one line (coming later), and the specializations it unlocks', () => {
+  const v = creationView(createCtx({ step: 'occupation', occupations: ['knight', 'thief', 'scholar', 'pilgrim'] }));
+  const knight = text(v.details.up);
+  ok(knight.includes('Attribute: Strength'), knight);
+  ok(knight.includes('Rally: steady allies; command respect (coming later)'), knight);
+  ok(knight.includes('Unlocks at Level 3: Gladiator (Fighter), Paladin (Guardian), Commander (Tactician)'), knight);
+  ok(text(v.details.down).includes('Unlocks at Level 3: no specialization yet'), 'Scholar unlocks none');
+  eq(unlockedBy('thief'), ['Pugilist (Fighter)', 'Ninja (Rogue)', 'Swashbuckler (Rogue)', 'Jester (Bard)', 'Saboteur (Tactician)']);
 });

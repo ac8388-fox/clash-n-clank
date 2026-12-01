@@ -70,9 +70,7 @@
     <button id="restart" type="button">Restart</button>
   </div>
   <div class="bar small">
-    Human Fighter. Ability:
-    <select id="ability"><option value="planB">Plan B</option><option value="crusher">Crusher</option></select>
-    <span>(on Restart)</span>
+    Human Fighter, with Plan B and Crusher.
   </div>
 
   <div id="where"></div>
@@ -138,7 +136,7 @@
 
   // ---- Flow -------------------------------------------------------------------------
   function newGame() {
-    const run = newRun({ name: 'Wanderer', raceId: 'human', luckyNumber: 2, occupationId: 'knight', classAbility: $('ability').value }, newSeed());
+    const run = newRun({ name: 'Wanderer', raceId: 'human', luckyNumber: 2, occupationId: 'knight' }, newSeed());
     g = { v: SAVE_VERSION, character: run.character, world: run.world, screen: 'travel', combat: null,
           text: getEvent('crossroads').text, lines: [], log: ['You set out from the Crossroads.'], runOver: null };
     ui = { page: 0, pending: null, armed: false };

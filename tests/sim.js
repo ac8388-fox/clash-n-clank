@@ -33,8 +33,10 @@ import { getWeapon, weaponAttack } from '../data/items.js';
 import { getAbility } from '../data/abilities.js';
 import { SPEED_RANK } from '../engine/combat.js';
 
-export function practiceFighter(classAbility = 'planB', raceId = 'human') {
-  return createCharacter({ name: 'Practice', raceId, luckyNumber: 2, occupationId: 'knight', classAbility });
+// A new Human Fighter (both Level 1 abilities, Plan B and Crusher). The first
+// argument is kept for older callers and no longer matters.
+export function practiceFighter(_unused = null, raceId = 'human') {
+  return createCharacter({ name: 'Practice', raceId, luckyNumber: 2, occupationId: 'knight' });
 }
 
 const total = (m) => ATTRS.reduce((s, k) => s + m[k], 0);

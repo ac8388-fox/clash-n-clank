@@ -848,7 +848,8 @@ test('Cooldowns: Plan B (Fair) is unavailable for 2 exchanges, Crusher (Drawn) f
   // Crusher always comes down on the head; at k2 the knight swings right, so no Clash.
   let k = act(act(fight('barrowKnight', 'crusher'), { action: 'pray' }), { action: 'ability', abilityId: 'crusher' });
   const av2 = [];
-  for (let i = 0; i < 4; i++) { av2.push(C.availableActions(k.c, k.cb).abilities[0].enabled); k = act(k, moves[i % 2]); }
+  const crusherReady = (k) => C.availableActions(k.c, k.cb).abilities.find(a => a.id === 'crusher').enabled;
+  for (let i = 0; i < 4; i++) { av2.push(crusherReady(k)); k = act(k, moves[i % 2]); }
   eq(av2, [false, false, false, true]);
 });
 test('Barrow Knight: Block → Legs (main action) stops an attack at the legs', () => {
@@ -974,7 +975,9 @@ for (const enemyId of ['werewolf', 'barrowKnight']) {
 test('Winded: no Drawn actions (Crusher can’t be used)', () => {
   const s = fight('werewolf', 'crusher');
   s.c.traits.push({ id: 'winded', kind: 'TNT' });
-  eq(C.availableActions(s.c, s.cb).abilities[0].enabled, false);
+  const a = C.availableActions(s.c, s.cb).abilities;
+  eq(a.find(x => x.id === 'crusher').enabled, false);
+  eq(a.find(x => x.id === 'planB').enabled, true, 'Plan B (Fair) is still fine');
   throws(() => C.submitAction(s.c, s.cb, { action: 'ability', abilityId: 'crusher', target: 'head' }));
 });
 test('Bruised: your attacks have Disadvantage', () => {
@@ -1240,4 +1243,10 @@ test('Retreat, lucky: without a Fortune opening it is a normal Retreat (no dice)
   const r = C.retreat(s.c, s.cb, { lucky: true });
   ok(!r.lines.some(l => l.startsWith('Lucky!') || l.startsWith('No luck.')));
   eq(r.character.attrs.AGI.stamina, 6 - CLAW);
+});
+
+test('A new Fighter starts with both Level 1 abilities, Plan B and Crusher', () => {
+  eq(practiceFighter().abilities, ['planB', 'crusher']);
+  const a = C.availableActions(fight().c, fight().cb).abilities;
+  eq(a.map(x => [x.id, x.target]), [['planB', 'right'], ['crusher', 'head']]);
 });

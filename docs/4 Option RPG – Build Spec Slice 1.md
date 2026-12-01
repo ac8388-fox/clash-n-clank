@@ -50,7 +50,7 @@ Travel is the hub: every event ends by returning to the travel diamond, and the 
 | Screen | What it does | Mockup |
 | --- | --- | --- |
 | Title | New Game, Continue, Settings | — |
-| Character creation | Pick one of four races, a lucky number, one of four Main occupations, a name | — |
+| Character creation | Pick one of four races, a lucky number, one of four Main occupations, a name; each option's details show when it is highlighted (tap), and a hold chooses it | — |
 | Travel | Four directions with teasers; a blocked direction becomes Camp | Crossroads |
 | Trial | Four attribute options (“Lucky only” when 4 or more short); Fortune opening if one appears; swipe down to leave | Gorge, Sealed Crypt |
 | Combat | Diamond carousel, targeting, clues, Clash event, dice overlay | Werewolf, Barrow Knight |
@@ -227,7 +227,11 @@ Five events, two trials, two enemies, and one class are enough to exercise every
 - Four races offered at random from all nine, using the race table in *Core Rules*.
 - Lucky number: the player picks 1 to 4.
 - Four Main occupations offered at random from all 28. In the slice they are shown on the character sheet only; occupation abilities come later.
-- Class: Fighter Level 1, choosing Plan B or Crusher.
+- Class: Fighter Level 1, starting with both Level 1 abilities, Plan B and Crusher (every class starts with both Base abilities; *Class Abilities* → Class system rules). There is no ability step.
+- **Every choice is described before it is made.** Tapping a button (or starting to hold it) highlights it and shows its details in the scene area above the buttons; holding for the full half second chooses it. Long details scroll (“▼ more”). The first option starts highlighted.
+  - Race: its four starting attributes, Luck and lucky dice, its racial ability in one line (and what it does in this slice), its strengths and weaknesses in plain words (attributes of 9 or more and 3 or less, and what they are for), and its permanent good and bad traits (their effects come later).
+  - Lucky number: one line on what it does.
+  - Trade: its attribute, its Level 1 ability in one line from *Core Rules* → Occupations, marked “(coming later)”, and the specializations it unlocks at Level 3 (from *Class Abilities*), e.g. “Unlocks at Level 3: Gladiator (Fighter)”, or “no specialization yet”.
 - **Racial ability, slice version:** in trials, it replaces the weakest option and succeeds automatically, then waits for a Rest. Racial abilities in combat come later.
 
 **Starting gear**
@@ -266,7 +270,7 @@ Opening the crypt starts the Barrow Knight fight at once.
 
 Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker chances were tuned by simulating 1,200 fights per enemy for each simulated player, starting both at full stamina and after a typical trial (`node tests/balance.js`). Enemy damage was lowered first; the race tables are unchanged.
 
-**Simulated players** (`tests/sim.js`), all a Human Fighter with Plan B:
+**Simulated players** (`tests/sim.js`), all a Human Fighter with Plan B and Crusher:
 
 - **Attentive player:** knows only what is on screen. It doesn't know the patterns, but watches every exchange: what the enemy did (the attacks it sees, and Blocks it runs into), which move tended to follow which, and whether the enemy seems to repeat itself every few moves; it uses any tell, avoids repeating itself, and tries each choice in its head with the real rules. It watches the block-breaker's cooldown on the name tag: when it is ready it expects it more the more it has just Blocked, and it counts the cost of Blocking twice running. It makes its best choice about 75% of the time, otherwise its second or third. In a Clash it pushes where their attacks met, unless it has seen the enemy go another way.
 - **New player:** doesn't know or study the patterns, and doesn't watch the block-breaker. It mostly attacks (the main attack half the time), Blocks about a quarter of the time, now and then prays, drinks a draught when a bar runs low, and tries an ability when its weapon can't reach.
@@ -414,7 +418,7 @@ Then bring its answer, or a screenshot, back to the design chat to check against
 
 Slice 1 is done when a new player can finish the loop on a phone without help, and every item below works.
 
-- [ ] Create a character from four random races and four random occupations, with a lucky number
+- [ ] Create a character from four random races and four random occupations, with a lucky number, in four steps (race, lucky number, trade, name); every option is described before it is chosen (tap to read, hold to choose); the Fighter starts with both Plan B and Crusher
 - [ ] Starting Luck and dice count match the race table
 - [ ] Travel from the Crossroads in all four directions, including Camp for the blocked West, with time advancing each journey
 - [ ] Get through both trials both ways: a clean pass when the requirement is met, and falling 1–3 short (that stamina to 0, plus a TNT); an option 4 or more short says “Lucky only” and can be tried only with a lucky attempt (success: a clean pass; failure: not through, that stamina to 0, and Injured); Sleeping at the Village treats Injured, a wild Camp doesn't; a failed lucky attempt counts as the real gap; the racial ability replaces the weakest option and always passes
@@ -430,7 +434,7 @@ Slice 1 is done when a new player can finish the loop on a phone without help, a
 - [ ] Retreat (last page, right) leaves the fight back to the place you came from, taking a journey's time; the enemy's next move lands as a free hit (Block doesn't apply); it isn't a defeat; the enemy stays wounded if you come back until you Sleep (and Sleeping heals it too); an enemy can be marked “no retreat” (neither slice enemy is); with a Fortune opening, an armed Retreat is a lucky attempt (any lucky number: away with no free hit; none: a normal Retreat), and the button says “lucky: no free hit”
 - [ ] Every attack and ability has its own target, shown on its button; each weapon covers all four spots, all on page 1, each on the side it hits; abilities on the middle pages; Pray, Item, Block, Retreat on the last page, one swipe back from page 1 (the carousel wraps, and the dots show it); out of reach shows “can't reach”
 - [ ] Repeating the same attack two exchanges running draws a counter (Blocking twice running doesn't; its cost is the block-breaker coming round sooner)
-- [ ] Clank, Clash, Block, Pray, Item, Plan B or Crusher, and cooldowns all behave as specified
+- [ ] Clank, Clash, Block, Pray, Item, Plan B and Crusher, and cooldowns all behave as specified
 - [ ] Overflow follows STR, AGI, WIS, FAI; defeat at all four pools empty
 - [ ] A Fortune opening appears, a lucky attempt rolls the right dice, and both outcomes apply
 - [ ] Attacks can miss: always when Off-Balance, out of reach, or against a target that shifted first; otherwise by a small chance from AGI stamina + Luck (about 1 in 15, never above 1 in 5; Enraged misses more); a successful lucky attempt never misses; misses show in the result line

@@ -45,7 +45,7 @@ let g = null;                                 // the run (null on the title scre
 let ui = freshUi();
 let holds = {};
 let view = null;
-function freshUi() { return { page: 0, pending: null, armed: false, overlay: null, dice: null, toast: null, fx: null, busy: false }; }
+function freshUi() { return { page: 0, pending: null, armed: false, overlay: null, dice: null, toast: null, fx: null, busy: false, hl: null }; }
 function save() { if (g) write(GAME_KEY, g); }
 
 // ---- Helpers ----------------------------------------------------------------------------------
@@ -85,12 +85,13 @@ const act = {
   pick(field, value) {
     const cr = g.creation;
     cr[field] = value;
-    cr.step = { raceId: 'lucky', luckyNumber: 'occupation', occupationId: 'ability', classAbility: 'name' }[field];
+    cr.step = { raceId: 'lucky', luckyNumber: 'occupation', occupationId: 'name' }[field];
+    ui.hl = null;                                   // the next step starts with its first option highlighted
   },
   begin() {
     const cr = g.creation;
     const name = (cr.name || '').trim() || 'Wanderer';
-    const run = newRun({ name, raceId: cr.raceId, luckyNumber: cr.luckyNumber, occupationId: cr.occupationId, classAbility: cr.classAbility }, cr.seed);
+    const run = newRun({ name, raceId: cr.raceId, luckyNumber: cr.luckyNumber, occupationId: cr.occupationId }, cr.seed);
     g = { v: GAME_VERSION, screen: 'travel', character: run.character, world: run.world, combat: null,
           text: getEvent('crossroads').text, lines: [], log: [], runOver: null };
     say([`${name} sets out from the Crossroads. It is Morning.`]);
@@ -220,7 +221,7 @@ function currentView() {
 function draw() {
   view = currentView();
   app.dataset.motion = settings.motion;
-  holds = render(app, view, settings.display, { choose, tap, input, zone });
+  holds = render(app, view, settings.display, { choose, tap, input, zone, highlight: (d) => { ui.hl = d; } });
 }
 
 function choose(dir) {
@@ -277,9 +278,9 @@ function back() {
   if (ui.overlay) { ui.overlay = null; draw(); return; }
   if (!g) return;
   if (g.screen === 'creation') {
-    const order = ['race', 'lucky', 'occupation', 'ability', 'name'];
+    const order = ['race', 'lucky', 'occupation', 'name'];
     const i = order.indexOf(g.creation.step);
-    if (i > 0) { g.creation.step = order[i - 1]; draw(); }
+    if (i > 0) { g.creation.step = order[i - 1]; ui.hl = null; draw(); }
     return;
   }
   if (g.screen === 'trial') { g.screen = 'travel'; ui.armed = false; say(['You step back from it for now. You can rest, go round, or come back.']); save(); draw(); }

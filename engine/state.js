@@ -11,11 +11,12 @@ export const SAVE_KEY = 'clash-n-clank.save';
 export const SAVE_VERSION = 1;
 
 // A new character, built from the creation choices.
-// Starting class: Fighter Level 1 (+1 STR fixed, +1 free into STR).
-// Starting stamina equals each attribute's total.
-export function createCharacter({ name, raceId, luckyNumber, occupationId, classAbility = 'planB' }) {
+// Starting class: Fighter Level 1 (+1 STR fixed, +1 free into STR), with both
+// Level 1 Base abilities, Plan B and Crusher (Class Abilities → Class system
+// rules). Starting stamina equals each attribute's total.
+export const STARTING_ABILITIES = ['planB', 'crusher'];
+export function createCharacter({ name, raceId, luckyNumber, occupationId }) {
   if (!(luckyNumber >= 1 && luckyNumber <= 4)) throw new Error('Lucky number must be 1 to 4');
-  if (!['planB', 'crusher'].includes(classAbility)) throw new Error('Fighter starts with Plan B or Crusher');
   const race = getRace(raceId);
   const cls = classAttrsAt('fighter', 1);
 
@@ -26,7 +27,7 @@ export function createCharacter({ name, raceId, luckyNumber, occupationId, class
     attrs: {},
     classId: 'fighter',
     classLevel: 1,
-    abilities: [classAbility],
+    abilities: [...STARTING_ABILITIES],
     mainOccupation: { id: occupationId, level: 1 },
     minorOccupations: [],
     traits: [

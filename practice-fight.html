@@ -86,9 +86,7 @@
     <button id="restart" type="button">Restart</button>
   </div>
   <div class="bar help">
-    Human Fighter, sword and dagger. Ability:
-    <select id="ability"><option value="planB">Plan B</option><option value="crusher">Crusher</option></select>
-    <span>(applies on Restart)</span>
+    Human Fighter, sword and dagger, with Plan B and Crusher.
   </div>
 
   <div class="enemy">
@@ -150,8 +148,8 @@
   let ui = { page: 0, pending: null, armed: false };
 
   function newGame() {
-    const ability = $('ability').value;
-    const character = createCharacter({ name: 'Practice', raceId: 'human', luckyNumber: 2, occupationId: 'knight', classAbility: ability });
+    const ability = 'both';
+    const character = createCharacter({ name: 'Practice', raceId: 'human', luckyNumber: 2, occupationId: 'knight' });
     const combat = startCombat(character, 'werewolf', { seed: newSeed() });
     game = { v: SAVE_VERSION, character, combat, ability, lastLines: [], summary: null };
     ui = { page: 0, pending: null, armed: false };
@@ -350,7 +348,6 @@
   const saved = load();
   if (saved) {
     game = saved;
-    $('ability').value = saved.ability || 'planB';
     render();
   } else {
     newGame();
