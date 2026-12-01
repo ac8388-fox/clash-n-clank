@@ -1,12 +1,14 @@
 // Combat (Build Spec → "Combat resolution", "Interface implementation").
 // Carousel page 1 (opens first): the weapon's four attacks, each on the side
-// it hits (Head up, Left left, Right right, Legs down). Page 2: Pray (up),
-// Item (left), Block (down). Later pages: abilities four at a time, each on
-// its side where free; spent abilities stay in place, greyed, showing their
-// reset. Every attack and ability has its own target; Block covers every
-// spot. Out of reach, attacks show "can't reach" (greyed). The enemy's name
-// tag shows its block-breaker's cooldown. A Clash opens a full-screen CLASH
-// prompt with the four directions.
+// it hits (Head up, Left left, Right right, Legs down). Middle pages: the
+// abilities four at a time, each on its side where free; spent abilities stay
+// in place, greyed, showing their reset. The LAST page, however many ability
+// pages there are: Pray (up), Item (left), Block (down); right is kept for one
+// more action. The carousel wraps around, so from page 1 one swipe back reaches
+// Pray / Item / Block and one swipe forward the abilities. Every attack and
+// ability has its own target; Block covers every spot. Out of reach, attacks
+// show "can't reach" (greyed). The enemy's name tag shows its block-breaker's
+// cooldown. A Clash opens a full-screen CLASH prompt with the four directions.
 //
 // The caption is always neutral; tells (clue chips, reverse style) appear only
 // when a tell source gives one. Result lines show hits, misses, Clanks,
@@ -30,7 +32,8 @@ const TARGET_LABEL = { head: 'Head', left: '‹ Left', right: 'Right ›', legs:
 const TARGET_ICON = { head: 'head', left: 'left', right: 'right', legs: 'legs' };
 const sum = (m) => ATTRS.reduce((s, k) => s + m[k], 0);
 
-// Page 1 (the four attacks), page 2 (Pray, Item, Block), then the abilities four at a time.
+// Page 1 (the four attacks), then the abilities four at a time, then the last
+// page (Pray, Item, Block). The carousel wraps: back from page 1 is the last page.
 export function pageCount(character) {
   return 2 + Math.ceil(character.abilities.filter(id => !getAbility(id).passive).length / 4);
 }
@@ -133,7 +136,9 @@ export function combatView(ctx) {
     // The weapon's four attacks, each on the side it hits.
     for (const a of acts.attacks) v.diamond[DIR_OF[a.target]] = attackButton(a, act);
     if (!acts.attacks.length) v.diamond.right = { label: 'Attack', sub: 'no weapon', icon: 'STR', enabled: false };
-  } else if (ui.page === 1) {
+  } else if (ui.page === n - 1) {
+    // Always the last page, so it sits right behind page 1 (one swipe back).
+    // The right-hand slot is kept for one more action, still to be decided.
     const [pray, , block, item] = acts.page1;
     v.diamond = {
       up: { label: 'Pray', sub: 'Faith', icon: 'FAI', enabled: pray.enabled, run: () => act.fight({ action: 'pray' }) },
@@ -142,7 +147,7 @@ export function combatView(ctx) {
     };
   } else {
     // Abilities, four at a time, each on the side it hits where that side is free.
-    const list = acts.abilities.slice((ui.page - 2) * 4, (ui.page - 1) * 4);
+    const list = acts.abilities.slice((ui.page - 1) * 4, ui.page * 4);
     for (const a of list) {
       const want = a.target ? DIR_OF[a.target] : null;
       const d = want && !v.diamond[want] ? want : DIRS.find(x => !v.diamond[x]);

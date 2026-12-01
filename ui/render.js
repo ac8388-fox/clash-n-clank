@@ -175,8 +175,14 @@ export function render(root, view, display, handlers) {
   if (v.center) {
     parts.push(`<p class="prompt${v.center.tap ? ' tap' : ''}" ${v.center.tap ? `data-tap="${esc(v.center.tap)}"` : ''}><span>${v.center.html || esc(v.center.text)}</span></p>`);
   }
-  if (v.dots && v.dots.n > 1) parts.push(`<div class="dots" aria-label="Carousel page ${v.dots.i + 1} of ${v.dots.n}">` +
-    Array.from({ length: v.dots.n }, (_, i) => `<span class="${i === v.dots.i ? 'on' : ''}"></span>`).join('') + '</div>');
+  // Page dots show the wrap: the last page's dot comes first, just left of page 1's,
+  // marked as the loop back round (the carousel wraps both ways).
+  if (v.dots && v.dots.n > 1) {
+    const n = v.dots.n, dot = (i) => `<span class="${i === v.dots.i ? 'on' : ''}${i === n - 1 ? ' last' : ''}"></span>`;
+    parts.push(`<div class="dots" aria-label="Carousel page ${v.dots.i + 1} of ${n}; it wraps around">` +
+      `<i class="wrap" aria-hidden="true">↻</i>${dot(n - 1)}<b class="seam" aria-hidden="true"></b>` +
+      Array.from({ length: n - 1 }, (_, i) => dot(i)).join('') + '</div>');
+  }
   if (v.helper) parts.push(`<p class="helper"><span>${esc(v.helper)}</span></p>`);
   if (v.corners) parts.push(
     `<button class="iconbtn corner left" data-tap="character" aria-label="Character">${icon('person', 28)}</button>` +

@@ -419,7 +419,8 @@ The screen is a tall vertical diamond of four choices under a text-and-pixel-art
 
 **Carousel**
 
-- Page 1 (it opens first) is the weapon's four attacks, each on the side it hits (Head up, Left left, Right right, Legs down); page 2 is Pray (up), Item (left), Block (down); every combat-usable ability (class, racial, occupation) fills later pages, four at a time, each on the side it hits where free, and the loop returns to page 1.
+- Page 1 (it opens first) is the weapon's four attacks, each on the side it hits (Head up, Left left, Right right, Legs down). Every combat-usable ability (class, racial, occupation) fills the middle pages, four at a time, each on the side it hits where free. The last page, however many ability pages there are, is Pray (up), Item (left), Block (down), and one more action on the right (to be confirmed).
+- The carousel wraps around both ways, so the last page sits right behind page 1: one swipe back from page 1 reaches Pray, Item, and Block; one swipe forward reaches the abilities. The page dots show the wrap.
 - New abilities are added to the next open slot; outside combat, the player can rearrange them.
 - Spent abilities stay in place, grayed out with their reset condition, so positions never shift.
 - A choice commits only after a half-second hold, which prevents accidental taps and double clicks; letting go early cancels, and swipe down backs out. For a lucky attempt, tap the glowing Fortune star to arm it, then hold the action.

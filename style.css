@@ -145,6 +145,10 @@ button { font-family: inherit; color: var(--white); }
 .dots { position: absolute; bottom: 18px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 12px; z-index: 2; }
 .dots span { width: 10px; height: 10px; border: 2px solid var(--white); background: var(--black); }
 .dots span.on { width: 12px; height: 12px; border: none; background: var(--white); box-shadow: 2px 2px 0 var(--glow); }
+/* The wrap: the last page (Pray / Item / Block) is a diamond just left of page 1, after a loop mark. */
+.dots span.last { transform: rotate(45deg); }
+.dots .wrap { font-style: normal; font-size: 16px; line-height: 1; color: var(--grey); margin-right: -4px; }
+.dots .seam { width: 2px; height: 14px; background: var(--grey); margin: 0 -2px; }
 .helper { position: absolute; bottom: 30px; left: 72px; right: 72px; margin: 0; text-align: center; font-size: 16px; color: var(--grey); z-index: 2; }
 [data-display="house"] .helper span, [data-display="full"] .helper span { background: rgba(0,0,0,0.8); padding: 0 4px; }
 
