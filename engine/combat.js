@@ -420,7 +420,9 @@ export function clashTell(level, dir, rng) {
 // Start a fight
 // ---------------------------------------------------------------------------
 
-export function startCombat(character, enemyId, { seed = 1, timeOfDay = 'Morning' } = {}) {
+// enemyStamina: the enemy's stamina if it is still wounded from a fight the
+// player Retreated from (world.wounded); otherwise it starts full.
+export function startCombat(character, enemyId, { seed = 1, timeOfDay = 'Morning', enemyStamina = null } = {}) {
   const enemy = getEnemy(enemyId);
   const combat = {
     enemyId,
@@ -436,7 +438,7 @@ export function startCombat(character, enemyId, { seed = 1, timeOfDay = 'Morning
       usage: { STR: 0, AGI: 0, WIS: 0, FAI: 0 },  // for combat fatigue
     },
     enemy: {
-      stamina: { ...enemy.attrs },
+      stamina: { ...(enemyStamina || enemy.attrs) },
       totals: { ...enemy.attrs },
       conditions: [],
       loopIndex: 0,
@@ -527,6 +529,7 @@ export function availableActions(character, combat) {
     { id: 'attack', name: main ? main.name : 'Attack', enabled: !!main && reach, weapon: weapon && weapon.name, attack: main, reach },
     { id: 'block',  name: 'Block',  enabled: true },
     { id: 'item',   name: 'Item',   enabled: draughtCount(character) > 0, detail: `Herbal draught ×${draughtCount(character)}` },
+    { id: 'retreat', name: 'Retreat', enabled: !enemy.noRetreat },
   ];
   const abilities = character.abilities.filter(id => !getAbility(id).passive).map(id => {
     const a = getAbility(id);
@@ -1016,6 +1019,58 @@ export function submitClash(characterIn, combatIn, direction) {
   }
   if (pc.lucky && !pc.lucky.success) playerGainsTNT(ctx.c, cb, 'offBalance', lines);
   return cleanup(ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Retreat
+// ---------------------------------------------------------------------------
+
+// The enemy move that lands as the player Retreats: the move it committed to
+// this exchange if that is an attack; otherwise the next attack in its pattern
+// (the main move of the following steps); otherwise its first weapon at the legs.
+export function retreatMove(combat) {
+  const enemy = getEnemy(combat.enemyId);
+  const mv = moveFor(combat);
+  if (mv && mv.action === 'attack') return mv;
+  const loop = loopSteps(enemy);
+  const i = loop.findIndex(st => st.id === combat.current.stepId);
+  for (let k = 1; k <= loop.length; k++) {
+    const v = loop[((i < 0 ? combat.enemy.loopIndex : i) + k) % loop.length].variants[0];
+    if (v.action === 'attack') return v;
+  }
+  return { id: 'retreat-hit', action: 'attack', weapon: enemy.weapons[0], target: 'legs', clash: 'legs' };
+}
+
+// Retreat: leave the fight. It costs one free hit (the enemy's next move in its
+// pattern lands as the player goes; Block doesn't apply, and it can't miss).
+// combat.outcome becomes 'retreat' (not a defeat), or 'defeat' if the hit ends
+// it. Enemies marked noRetreat (bosses) can't be Retreated from.
+// Returns { character, combat, lines, events }.
+export function retreat(characterIn, combatIn) {
+  if (combatIn.outcome) throw new Error('The fight is over.');
+  if (combatIn.pendingClash) throw new Error('A Clash is waiting for a direction.');
+  const enemy = getEnemy(combatIn.enemyId);
+  if (enemy.noRetreat) throw new Error(`There is no retreat from the ${enemy.name.toLowerCase()}.`);
+  const c = clone(characterIn);
+  const cb = clone(combatIn);
+  const lines = ['You turn and run.'];
+  const events = [];
+  const ctx = { c, cb, enemy, step: stepFor(cb), mv: moveFor(cb), ability: null, lines, rng: createRng(cb.rngState), lucky: null, events };
+  const mv = retreatMove(cb);
+  resolveEnemy(ctx, { weaponId: mv.weapon, target: mv.target, enemyAttackMod: null, move: mv, playerBlocking: false, free: true });
+  cb.player.history.push({ action: 'retreat', target: null });
+  cb.rngState = ctx.rng.getState();
+  if (isDefeated(staminaOf(ctx.c))) {
+    cb.outcome = 'defeat';
+    lines.push('You collapse. Your strength is spent.');
+    events.push({ type: 'defeat' });
+  } else {
+    cb.outcome = 'retreat';
+    lines.push(`You get away. The ${enemy.name.toLowerCase()} stays wounded until you Sleep.`);
+    events.push({ type: 'retreat' });
+  }
+  cb.log.push(...lines);
+  return { character: ctx.c, combat: cb, lines, events };
 }
 
 // ---------------------------------------------------------------------------

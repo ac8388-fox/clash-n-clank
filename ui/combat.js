@@ -3,8 +3,7 @@
 // it hits (Head up, Left left, Right right, Legs down). Middle pages: the
 // abilities four at a time, each on its side where free; spent abilities stay
 // in place, greyed, showing their reset. The LAST page, however many ability
-// pages there are: Pray (up), Item (left), Block (down); right is kept for one
-// more action. The carousel wraps around, so from page 1 one swipe back reaches
+// pages there are: Pray (up), Item (left), Block (down), Retreat (right). The carousel wraps around, so from page 1 one swipe back reaches
 // Pray / Item / Block and one swipe forward the abilities. Every attack and
 // ability has its own target; Block covers every spot. Out of reach, attacks
 // show "can't reach" (greyed). The enemy's name tag shows its block-breaker's
@@ -20,6 +19,7 @@
 // events (ui.fx) play as short effects on the zones and the screen edges.
 import { getEnemy } from '../data/enemies.js';
 import { ENEMY_ART } from '../data/enemyArt.js';
+import { getEvent } from '../data/events.js';
 import { getAbility } from '../data/abilities.js';
 import { TRAITS } from '../data/traits.js';
 import { availableActions, breakerStatus } from '../engine/combat.js';
@@ -137,13 +137,17 @@ export function combatView(ctx) {
     for (const a of acts.attacks) v.diamond[DIR_OF[a.target]] = attackButton(a, act);
     if (!acts.attacks.length) v.diamond.right = { label: 'Attack', sub: 'no weapon', icon: 'STR', enabled: false };
   } else if (ui.page === n - 1) {
-    // Always the last page, so it sits right behind page 1 (one swipe back).
-    // The right-hand slot is kept for one more action, still to be decided.
+    // Always the last page, so it sits right behind page 1 (one swipe back):
+    // Pray, Item, Block, and Retreat.
     const [pray, , block, item] = acts.page1;
     v.diamond = {
       up: { label: 'Pray', sub: 'Faith', icon: 'FAI', enabled: pray.enabled, run: () => act.fight({ action: 'pray' }) },
       down: { label: 'Block', sub: 'every side · Wisdom', icon: 'block', enabled: block.enabled, run: () => act.fight({ action: 'block' }) },
       left: { label: 'Item', sub: item.enabled ? `Draught ×${item.detail.split('×')[1]}` : 'none left', icon: 'item', enabled: item.enabled, run: () => act.fight({ action: 'item' }) },
+      // Retreat: one free hit as you go, then back to where you came from.
+      right: acts.page1[4].enabled
+        ? { label: 'Retreat', sub: `free hit · back to ${getEvent(g.world.from || 'crossroads').name}`, icon: 'leave', run: () => act.retreat() }
+        : { label: 'Retreat', sub: 'no retreat', icon: 'leave', enabled: false },
     };
   } else {
     // Abilities, four at a time, each on the side it hits where that side is free.

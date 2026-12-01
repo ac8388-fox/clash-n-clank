@@ -31,6 +31,9 @@
 //   Blocking the one before takes one more off). chance: how likely it is used
 //   when ready – normally, after one Block, after two Blocks running.
 //
+// noRetreat: true marks a fight the player can't Retreat from (for future
+//   bosses; neither slice enemy has it).
+//
 // luck is the enemy's Luck for the miss chance (engine/rules.js → missChance).
 // shifts: true on a move means the enemy changes position as it acts; an
 // attack at it that isn't faster than that move misses.

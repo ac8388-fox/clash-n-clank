@@ -97,17 +97,42 @@ export function beginFight(character, worldIn, enemyId) {
   const rng = createRng(w.rngState);
   const seed = Math.floor(rng.next() * 4294967296) >>> 0;
   w.rngState = rng.getState();
-  const combat = startCombat(character, enemyId, { seed, timeOfDay: w.timeOfDay });
+  // An enemy the player Retreated from is still wounded, until the player Sleeps.
+  const wounded = (w.wounded || {})[enemyId] || null;
+  const combat = startCombat(character, enemyId, { seed, timeOfDay: w.timeOfDay, enemyStamina: wounded });
   return { world: w, combat };
 }
 
+// Retreat: go back to the place the player came from. The journey takes time
+// like any journey (two parts of the day the long way round).
+// Returns { world, journeys }.
+export function retreatTo(worldIn) {
+  const dest = worldIn.from || 'crossroads';
+  const x = Object.values(exitsFor(worldIn)).find(e => !e.camp && e.to === dest);
+  let w = travel(worldIn, dest, x ? x.dir : worldIn.facing);
+  const journeys = x ? x.journeys : 1;
+  for (let i = 1; i < journeys; i++) w = advanceTime(w);
+  return { world: w, journeys };
+}
+
 // After a fight: combat fatigue, mark the enemy defeated, and check the run.
+// After a Retreat the enemy keeps its wounds (world.wounded) and the player is
+// back where they came from; it doesn't count as a defeat.
 // Returns { character, world, fatigue, outcome, runOver: 'victory' | 'defeat' | null }.
 export function endFight(character, worldIn, combat) {
   const f = finishCombat(character, combat);
   const w = clone(worldIn);
-  if (combat.outcome === 'victory') w.defeated = { ...w.defeated, [combat.enemyId]: true };
-  return { character: f.character, world: w, fatigue: f.fatigue, outcome: combat.outcome, runOver: runOutcome(f.character, w) };
+  let world = w;
+  if (combat.outcome === 'victory') {
+    world.defeated = { ...world.defeated, [combat.enemyId]: true };
+    const { [combat.enemyId]: _, ...rest } = world.wounded || {};
+    world.wounded = rest;
+  }
+  if (combat.outcome === 'retreat') {
+    world.wounded = { ...(world.wounded || {}), [combat.enemyId]: { ...combat.enemy.stamina } };
+    world = retreatTo(world).world;
+  }
+  return { character: f.character, world, fatigue: f.fatigue, outcome: combat.outcome, runOver: runOutcome(f.character, world) };
 }
 
 // The slice ends when both enemies are defeated, or the character is.

@@ -469,6 +469,7 @@ export function advanceTime(world) {
 // Each journey takes one part of the day.
 export function travel(world, toEventId, facing) {
   const w = advanceTime(world);
+  w.from = world.eventId;                                  // where Retreat would go back to
   w.eventId = toEventId;
   if (facing) w.facing = facing;
   w.visited = { ...w.visited, [toEventId]: true };
@@ -511,6 +512,7 @@ export function sleep(character, world) {
   const w = clone(world);
   w.day = (w.day || 1) + 1;
   w.timeOfDay = 'Morning';
+  w.wounded = {};                                          // enemies left wounded by a Retreat recover too
   return { ok: true, character: c, world: w };
 }
 

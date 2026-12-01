@@ -9,6 +9,7 @@ import { EVENTS, TRIALS, DIRECTIONS } from '../data/events.js';
 import { staminaOf, attrTotal, ATTRS } from '../engine/rules.js';
 import { submitAction, submitClash } from '../engine/combat.js';
 import { createCharacter } from '../engine/state.js';
+import { ENEMIES } from '../data/enemies.js';
 
 const run = (raceId = 'human', seed = 1) => W.newRun({ name: 'T', raceId, luckyNumber: 2, occupationId: 'knight' }, seed);
 const noRacial = (c) => ({ ...c, racialReady: false });
@@ -391,4 +392,48 @@ test('From every place, the Crypt can be reached without crossing the Gorge', ()
     }
     ok(seen.has('crypt'), `${start} → Sealed Crypt`);
   }
+});
+
+// --- Retreat ------------------------------------------------------------------------------------
+
+import { retreat } from '../engine/combat.js';
+test('Retreat: back to the place you came from, taking a journey; the enemy keeps its damage', () => {
+  let { character: c, world: w } = run();
+  w = W.go(w, c, 'E').world;                                   // Crossroads → Hills (Afternoon)
+  eq([w.eventId, w.from, w.timeOfDay], ['hills', 'crossroads', 'Afternoon']);
+  let f = W.beginFight(c, w, 'werewolf');
+  f.combat.enemy.stamina = { ...f.combat.enemy.stamina, STR: 2 };   // you have hurt it
+  const r = retreat(c, f.combat);
+  const e = W.endFight(r.character, f.world, r.combat);
+  eq(e.outcome, 'retreat'); eq(e.runOver, null, 'not a defeat');
+  eq(e.world.eventId, 'crossroads', 'back where you came from');
+  eq(e.world.timeOfDay, 'Evening', 'the journey back takes time');
+  ok(!e.world.defeated.werewolf);
+  eq(e.world.wounded.werewolf.STR, 2);
+  const again = W.beginFight(e.character, W.go(e.world, e.character, 'E').world, 'werewolf');
+  eq(again.combat.enemy.stamina.STR, 2, 'still wounded when you come back');
+  eq(again.combat.enemy.totals.STR, ENEMIES.werewolf.attrs.STR);
+});
+test('Retreat: Sleeping lets the enemy recover; a Rest does not', () => {
+  let { character: c, world: w } = run();
+  w = { ...W.go(w, c, 'E').world };
+  const f = W.beginFight(c, w, 'werewolf');
+  f.combat.enemy.stamina = { ...f.combat.enemy.stamina, AGI: 1 };
+  const e = W.endFight(c, f.world, retreat(c, f.combat).combat);
+  eq(W.campRest(e.character, e.world).world.wounded.werewolf.AGI, 1, 'still wounded after a Rest');
+  const night = { ...e.world, timeOfDay: 'Night' };
+  const slept = W.campSleep(e.character, night).world;
+  eq(slept.wounded, {});
+  eq(W.beginFight(e.character, { ...slept, eventId: 'hills' }, 'werewolf').combat.enemy.stamina, ENEMIES.werewolf.attrs, 'back to full');
+});
+test('Retreat the long way: from the Hills back to the Sealed Crypt takes two journeys', () => {
+  let { character: c, world: w } = run();
+  w = { ...W.go(w, c, 'E').world, defeated: { werewolf: false, barrowKnight: false } };
+  w = W.go(w, c, 'S').world;                                   // Hills → Crypt (long way)
+  w = W.go(w, c, 'E').world;                                   // Crypt → Hills (long way)
+  eq(w.from, 'crypt');
+  const t = w.timeOfDay;
+  const back = W.retreatTo(w);
+  eq(back.world.eventId, 'crypt'); eq(back.journeys, 2);
+  ok(back.world.timeOfDay !== t);
 });

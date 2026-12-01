@@ -15,9 +15,9 @@ import { combatView, pageCount } from '../ui/combat.js';
 import { startCombat } from '../engine/combat.js';
 import { practiceFighter } from './sim.js';
 
-test('Carousel: attacks first, abilities in the middle, Pray / Item / Block always last; it wraps', () => {
+test('Carousel: attacks first, abilities in the middle, Pray / Item / Block / Retreat always last; it wraps', () => {
   const c = practiceFighter();
-  const g = { character: c, combat: startCombat(c, 'werewolf', { seed: 1 }), lines: [] };
+  const g = { character: c, combat: startCombat(c, 'werewolf', { seed: 1 }), world: { from: 'crossroads' }, lines: [] };
   const act = new Proxy({}, { get: () => () => {} });
   const page = (i) => combatView({ g, ui: { page: i, armed: false }, act }).diamond;
   const labels = (d) => Object.fromEntries(['up', 'left', 'right', 'down'].filter(k => d[k]).map(k => [k, d[k].label]));
@@ -25,7 +25,8 @@ test('Carousel: attacks first, abilities in the middle, Pray / Item / Block alwa
   eq(n, 3, 'attacks, one ability page, the last page');
   eq(labels(page(0)), { up: 'Thrust', left: 'Backhand', right: 'Slash', down: 'Low Cut' });
   eq(labels(page(1)), { right: 'Plan B' });
-  eq(labels(page(n - 1)), { up: 'Pray', left: 'Item', down: 'Block' }, 'right kept for one more action');
+  eq(labels(page(n - 1)), { up: 'Pray', left: 'Item', right: 'Retreat', down: 'Block' });
+  eq(page(n - 1).right.sub, 'free hit · back to Crossroads');
   const back = (i) => (i - 1 + n) % n, fwd = (i) => (i + 1) % n;     // the wrap ui/app.js uses
   eq(back(0), n - 1, 'one swipe back from page 1 reaches Pray / Item / Block');
   eq(fwd(n - 1), 0, 'past the last page is page 1');

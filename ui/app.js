@@ -22,7 +22,7 @@ import { getEnemy } from '../data/enemies.js';
 import { createRng, newSeed, pickDistinct } from '../engine/random.js';
 import { newRun, go, arrival, campRest, campSleep, beginFight, endFight } from '../engine/world.js';
 import { attemptTrial, beginTrial } from '../engine/trial.js';
-import { submitAction, submitClash } from '../engine/combat.js';
+import { submitAction, submitClash, retreat } from '../engine/combat.js';
 import { ATTRS } from '../engine/rules.js';
 
 const GAME_KEY = 'clash-n-clank.game';
@@ -149,6 +149,17 @@ const act = {
     say(r.lines);
     afterExchange();
   },
+  // Retreat: one free hit as you go, then back to where you came from.
+  retreat() {
+    let r;
+    try { r = retreat(g.character, g.combat); }
+    catch (e) { say([e.message]); return; }
+    g.character = r.character; g.combat = r.combat;
+    ui.armed = false; ui.page = 0; ui.dice = null;
+    ui.fx = { id: ++fxCount, events: r.events || [] };
+    say(r.lines);
+    afterExchange();
+  },
   clash(dir) {
     const r = submitClash(g.character, g.combat, dir);
     g.character = r.character; g.combat = r.combat;
@@ -171,9 +182,13 @@ function finishFight() {
   const f = endFight(g.character, g.world, g.combat);
   g.character = f.character; g.world = f.world;
   const drops = ATTRS.filter(k => f.fatigue[k]).map(k => `−${f.fatigue[k]} ${k}`).join(', ') || 'none';
-  addLines([g.combat.outcome === 'victory' ? `Victory! Combat fatigue: ${drops}.` : 'You are defeated.']);
+  const outcome = g.combat.outcome;
+  addLines([outcome === 'victory' ? `Victory! Combat fatigue: ${drops}.`
+    : outcome === 'retreat' ? `You fall back to the ${getEvent(g.world.eventId).name}. It is ${g.world.timeOfDay}. Combat fatigue: ${drops}.`
+    : 'You are defeated.']);
   g.combat = null;
   if (f.runOver) return finish(f.runOver);
+  if (outcome === 'retreat') return arrive(arrival(g.world));   // back where you came from (it may hold a trial or a fight)
   g.screen = 'travel';
   g.text = arrival(g.world).text;
 }

@@ -1159,3 +1159,36 @@ baseTest('Block-breaker: using it does not move the pattern on', () => noChanceM
   s = withBreakerChance(0, () => act(s, { action: 'pray' }));
   eq(step(s), 'w1', 'the loop resumes where it was');
 }));
+
+// --- Retreat ------------------------------------------------------------------------------------
+
+test('Retreat: the enemy’s committed attack lands as a free hit; Block doesn’t apply; it isn’t a defeat', () => {
+  const s = force(fight(), 'w1-legs');                          // claws → Legs
+  const r = C.retreat(s.c, s.cb);
+  eq(r.combat.outcome, 'retreat');
+  eq(r.character.attrs.AGI.stamina, 6 - CLAW, 'its claws land as you go');
+  ok(r.lines.some(l => l.startsWith('Its claws rake your legs')), r.lines.join(' | '));
+  ok(r.events.some(e => e.type === 'hit' && e.who === 'enemy' && e.target === 'legs'), 'shown on screen');
+});
+test('Retreat: when it was about to Block, its next attack in the pattern lands instead', () => {
+  const s = force(act(fight(), { action: 'pray' }), 'w2-guard');   // w2: Block
+  const mv = C.retreatMove(s.cb);
+  eq([mv.action, mv.weapon, mv.target], ['attack', 'claws', 'right'], 'step 3’s main move');
+  ok(totalStamina(C.retreat(s.c, s.cb).character) < totalStamina(s.c));
+});
+test('Retreat: the free hit can end the fight (then it is a defeat)', () => {
+  const s = force(fight(), 'w1-legs');
+  for (const k of ['STR', 'WIS', 'FAI']) s.c.attrs[k].stamina = 0;
+  s.c.attrs.AGI.stamina = 1;
+  eq(C.retreat(s.c, s.cb).combat.outcome, 'defeat');
+});
+test('Retreat: an enemy marked noRetreat can’t be Retreated from (for bosses; neither slice enemy is)', () => {
+  ok(!ENEMIES.werewolf.noRetreat && !ENEMIES.barrowKnight.noRetreat);
+  ENEMIES.werewolf.noRetreat = true;
+  try {
+    const s = fight();
+    eq(C.availableActions(s.c, s.cb).page1[4].enabled, false);
+    throws(() => C.retreat(s.c, s.cb));
+  } finally { delete ENEMIES.werewolf.noRetreat; }
+  eq(C.availableActions(fight().c, fight().cb).page1[4], { id: 'retreat', name: 'Retreat', enabled: true });
+});

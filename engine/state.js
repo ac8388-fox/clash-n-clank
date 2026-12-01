@@ -61,6 +61,8 @@ export function createWorld(seed = newSeed()) {
     visited: { crossroads: true },
     eventFlags: { gorgeCrossed: false, cryptOpen: false },
     defeated: { werewolf: false, barrowKnight: false },
+    from: null,        // the place traveled from (Retreat goes back there)
+    wounded: {},       // enemyId → its stamina after a Retreat, until the player Sleeps
     seed,
     rngState: seed,
   };
