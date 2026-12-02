@@ -284,22 +284,22 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 
 **Difficulty targets:** fights are hard but fair: a death should come from a poor choice or poor preparation, not from a fight that can't be won. A **new player** who doesn't know the patterns wins **80% or more when prepared** (full stamina) and **60–70% when they walk in hurt** from a trial. Paying attention still pays: the attentive player wins more, random buttons less. Fights last about 10–20 exchanges. Preparation is what tips the balance, so it is made worth having (three draughts that each refill 30% of every bar) rather than the enemies being made weak; only the knight lost a little stamina. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
 
-**Simulated results** (1,200 fights each; `node tests/balance.js 1200`), prepared (full stamina) / walking in hurt (after a typical trial):
+**Simulated results** (1,200 fights each; `node tests/balance.js 1200`), prepared (full stamina) / walking in hurt (after a typical trial), with three distances and Shift range:
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| **New player wins** | **82% / 76%** | **82% / 73%** |
-| New player: winners keep, scrapes | half their stamina; 15–16% of wins are scrapes | 54–60%; 11–14% scrapes |
-| New player fight length | about 20 exchanges (middle half 16–23) | about 17 (middle half 12–21) |
-| New player Blocks / broken | 23–24% of exchanges; 10% broken | 26%; 11% broken |
-| Attentive player wins | 90% / 91% | 94% / 92% (flawless 12–14%) |
-| Attentive fight length | about 13 exchanges | about 9 exchanges |
-| Random buttons win | 44% / 32% | 60% / 52% |
-| Clashes (attentive) | 3 per fight; it wins 44–45% | 1.7 per fight; it wins 49–50% |
+| **New player wins** | **82% / 76%** | **83% / 71%** |
+| New player: winners keep, scrapes | half their stamina; 15–16% of wins are scrapes | 54–60%; 10–13% scrapes |
+| New player fight length | about 20 exchanges (middle half 16–23) | about 17 (middle half 12–20) |
+| New player Blocks | 23–24% of exchanges | 23% |
+| Attentive player wins | 96% / 96% | 97% / 96% (flawless 12–13%) |
+| Attentive fight length | about 12–13 exchanges | about 10 exchanges |
+| Random buttons win | 49% / 35% | 64% / 54% |
+| Clashes (attentive) | about 3 per fight; it wins 45–48% | 1.6 per fight; it wins 49–50% |
 | Chance misses | about 1 attack in 20 | about 1 in 20 |
 | Expert (knows every pattern) | 100%, about 7 exchanges | 99%, about 11 exchanges |
 
-**Known shortfalls.** Walking in hurt is easier than aimed (73–76% against 60–70%): the stronger draughts make up for much of a trial's cost, so preparing matters less than intended. The knight is now easy for an attentive player (12–14% of wins flawless, about 9 exchanges) and random buttons win half the time against it.
+**Known shortfalls.** Walking in hurt is a little easier than aimed against the werewolf (76% against 60–70%). Distance gives a careful player more options, so the attentive player now wins about 96% against both enemies; against the knight 12–13% of its wins are flawless and fights are short (about 10 exchanges). Random buttons win half the time or more against the knight.
 
 **Stalling.** Earlier, an expert could drag knight fights to about 41 exchanges by Blocking its slow, predictable swings. With the knight's stamina now lower, expert fights last about 11 exchanges. The cause (after it is Blocked the knight's usual move is a Block of its own) is still there, so it is worth watching if the knight gets tougher again.
 
