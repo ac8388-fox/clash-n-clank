@@ -31,6 +31,9 @@
 //   Blocking the one before takes one more off). chance: how likely it is used
 //   when ready – normally, after one Block, after two Blocks running.
 //
+// chase: when the player is out of its reach, how often it closes one step and
+//   strikes; otherwise it holds back that exchange. breaker.leaps: its
+//   block-breaker can be that closing strike (the werewolf's Pounce).
 // noRetreat: true marks a fight the player can't Retreat from (for future
 //   bosses; neither slice enemy has it).
 //
@@ -66,7 +69,8 @@ export const ENEMIES = {
     flinchChance: 0.1,
     guardChance: 0.5,
     weapons: ['claws', 'bite'],
-    breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3,
+    chase: 0.65,                 // out of its reach, how often it closes in (it's fast)
+    breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3, leaps: true,
                chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },
     armor: { head: null, body: null, legs: null },
     resist: {},
@@ -126,6 +130,7 @@ export const ENEMIES = {
     flinchChance: 0.1,
     guardChance: 0.2,
     weapons: ['greatsword', 'shield'],
+    chase: 0.4,                  // out of its reach, how often it closes in (slow in heavy armor)
     breaker: { id: 'shieldBash', name: 'Shield Bash', weapon: 'shield', target: 'left', bonus: 1, cooldown: 3,
                chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },
     armor: { head: 'Medium', body: 'Light', legs: 'Light' },

@@ -403,6 +403,7 @@ test('Retreat: back to the place you came from, taking a journey; the enemy keep
   eq([w.eventId, w.from, w.timeOfDay], ['hills', 'crossroads', 'Afternoon']);
   let f = W.beginFight(c, w, 'werewolf');
   f.combat.enemy.stamina = { ...f.combat.enemy.stamina, STR: 2 };   // you have hurt it
+  f.combat.distance = 'Far';                                   // backed off far enough to get away
   const r = retreat(c, f.combat);
   const e = W.endFight(r.character, f.world, r.combat);
   eq(e.outcome, 'retreat'); eq(e.runOver, null, 'not a defeat');
@@ -419,6 +420,7 @@ test('Retreat: Sleeping lets the enemy recover; a Rest does not', () => {
   w = { ...W.go(w, c, 'E').world };
   const f = W.beginFight(c, w, 'werewolf');
   f.combat.enemy.stamina = { ...f.combat.enemy.stamina, AGI: 1 };
+  f.combat.distance = 'Far';
   const e = W.endFight(c, f.world, retreat(c, f.combat).combat);
   eq(W.campRest(e.character, e.world).world.wounded.werewolf.AGI, 1, 'still wounded after a Rest');
   const night = { ...e.world, timeOfDay: 'Night' };

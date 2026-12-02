@@ -184,7 +184,10 @@ export function missChance({ attackerAgi, attackerLuck = 0, defenderAgi, defende
 
 // Melee reach: a weapon reaches targets up to its own reach (a Close weapon
 // can't reach a foe at Approach; an Approach weapon reaches Close or Approach).
-const REACH_ORDER = { Close: 0, Approach: 1, Ranged: 2 };
+// Fighting distances, nearest first. A weapon reaches its own reach and anything
+// nearer (Far is the same as Ranged reach; no slice weapon reaches it).
+export const DISTANCES = ['Close', 'Approach', 'Far'];
+const REACH_ORDER = { Close: 0, Approach: 1, Ranged: 2, Far: 2 };
 export function inReach(weapon, distance) {
   return REACH_ORDER[weapon.reach] >= REACH_ORDER[distance];
 }
@@ -403,7 +406,7 @@ export function isPredictable(history) {
   if (history.length < 2) return false;
   const a = history[history.length - 1];
   const b = history[history.length - 2];
-  if (a.action === 'block') return false;
+  if (a.action === 'block' || a.action === 'move') return false;   // Blocking and moving draw no counter
   return a.action === b.action && (a.target || null) === (b.target || null);
 }
 

@@ -3,7 +3,8 @@
 // it hits (Head up, Left left, Right right, Legs down). Middle pages: the
 // abilities four at a time, each on its side where free; spent abilities stay
 // in place, greyed, showing their reset. The LAST page, however many ability
-// pages there are: Pray (up), Item (left), Block (down), Retreat (right). The carousel wraps around, so from page 1 one swipe back reaches
+// pages there are: Pray (up), Item (left), Block (down), Shift range (right:
+// close in or back off a step between Close, Approach, and Far; at Far, Retreat). The carousel wraps around, so from page 1 one swipe back reaches
 // Pray / Item / Block and one swipe forward the abilities. Every attack and
 // ability has its own target; Block covers every spot. Out of reach, attacks
 // show "can't reach" (greyed). The enemy's name tag shows its block-breaker's
@@ -22,7 +23,7 @@ import { ENEMY_ART } from '../data/enemyArt.js';
 import { getEvent } from '../data/events.js';
 import { getAbility } from '../data/abilities.js';
 import { TRAITS } from '../data/traits.js';
-import { availableActions, breakerStatus } from '../engine/combat.js';
+import { availableActions, breakerStatus, nearer, farther } from '../engine/combat.js';
 import { ATTRS } from '../engine/rules.js';
 import { statsFor, resultLines, HOLD_HELP } from './common.js';
 
@@ -79,7 +80,7 @@ export function combatView(ctx) {
   const v = {
     art: e.art,
     topBar: { stats: statsFor(c), compass: { rose: true } },
-    name: { text: e.name, kind: 'enemy', range: e.range,
+    name: { text: e.name, kind: 'enemy', range: cb.distance || e.range,
             star: fortune.open && !clash ? { armed: ui.armed } : null,
             foe: sum(cb.enemy.stamina) / sum(cb.enemy.totals),
             breaker: (() => { const b = breakerStatus(cb); return b && { text: b.readyIn ? `${b.name} ready in ${b.readyIn}` : `${b.name} ready`, ready: !b.readyIn }; })() },
@@ -129,6 +130,27 @@ export function combatView(ctx) {
 
   // Every attack and ability has its own target; Block covers every spot.
   const acts = availableActions(c, cb);
+
+  // Shift range: close in, back off, or (at Far) Retreat. Swipe down cancels.
+  if (ui.pending && ui.pending.action === 'move') {
+    const m = acts.move, lucky = ui.armed && fortune.open;
+    const home = getEvent(g.world.from || 'crossroads').name;
+    v.diamond = {
+      up: m.closeIn
+        ? { label: m.distance === 'Far' ? 'Approach' : 'Close in', sub: `to ${nearer(m.distance)}`, icon: 'right', run: () => act.fight({ action: 'move', dir: 'in' }) }
+        : { label: 'Close in', sub: 'already Close', icon: 'right', enabled: false },
+      down: m.distance === 'Far'
+        ? (m.retreat
+            ? { label: 'Retreat', icon: 'leave', run: () => act.retreat(),
+                sub: m.enemyReachesFar ? (lucky ? 'lucky: no free hit' : `free hit · to ${home}`) : `leave · back to ${home}` }
+            : { label: 'Retreat', sub: 'no retreat', icon: 'leave', enabled: false })
+        : { label: 'Back off', sub: lucky ? 'lucky: slip away' : `to ${farther(m.distance)}`, icon: 'leave', run: () => act.fight({ action: 'move', dir: 'out' }) },
+    };
+    v.center = { html: `Shift range<br>(${m.distance})` };
+    v.helper = HOLD_HELP();
+    return v;
+  }
+
   const n = pageCount(c);
   v.dots = { n, i: ui.page };
   v.diamond = {};
@@ -138,17 +160,14 @@ export function combatView(ctx) {
     if (!acts.attacks.length) v.diamond.right = { label: 'Attack', sub: 'no weapon', icon: 'STR', enabled: false };
   } else if (ui.page === n - 1) {
     // Always the last page, so it sits right behind page 1 (one swipe back):
-    // Pray, Item, Block, and Retreat.
+    // Pray, Item, Block, and Shift range.
     const [pray, , block, item] = acts.page1;
     v.diamond = {
       up: { label: 'Pray', sub: 'Faith', icon: 'FAI', enabled: pray.enabled, run: () => act.fight({ action: 'pray' }) },
       down: { label: 'Block', sub: 'every side · Wisdom', icon: 'block', enabled: block.enabled, run: () => act.fight({ action: 'block' }) },
       left: { label: 'Item', sub: item.enabled ? `Draught ×${item.detail.split('×')[1]}` : 'none left', icon: 'item', enabled: item.enabled, run: () => act.fight({ action: 'item' }) },
-      // Retreat: one free hit as you go, then back to where you came from.
-      right: acts.page1[4].enabled
-        ? { label: 'Retreat', icon: 'leave', run: () => act.retreat(),
-            sub: ui.armed && fortune.open ? 'lucky: no free hit' : `free hit · back to ${getEvent(g.world.from || 'crossroads').name}` }
-        : { label: 'Retreat', sub: 'no retreat', icon: 'leave', enabled: false },
+      // Shift range: close in or back off a step; at Far, Retreat.
+      right: { label: 'Shift range', sub: `now ${acts.move.distance}`, icon: 'swap', run: () => act.pend({ action: 'move' }) },
     };
   } else {
     // Abilities, four at a time, each on the side it hits where that side is free.

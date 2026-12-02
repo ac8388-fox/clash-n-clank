@@ -80,6 +80,9 @@ export function allChoices(character, combat) {
   if (acts.page1[3].enabled) out.push({ action: 'item' });
   for (const a of acts.attacks) if (a.enabled) out.push({ action: 'attack', attackId: a.id, target: a.target });
   out.push({ action: 'block' });
+  // Shift range (never Retreat: the simulated players fight it out).
+  if (acts.move.closeIn) out.push({ action: 'move', dir: 'in' });
+  if (acts.move.backOff) out.push({ action: 'move', dir: 'out' });
   for (const a of acts.abilities) if (a.enabled) out.push({ action: 'ability', abilityId: a.id, target: a.target });
   return out;
 }
@@ -194,6 +197,8 @@ export function randomPolicy(rng) {
     const page1 = acts.attacks.filter(a => a.enabled).map(a => ({ action: 'attack', attackId: a.id }));
     const page2 = [{ action: 'pray' }, { action: 'block' }];
     if (acts.page1[3].enabled) page2.push({ action: 'item' });
+    const dirs = [acts.move.closeIn && 'in', acts.move.backOff && 'out'].filter(Boolean);
+    page2.push({ action: 'move', dir: dirs[Math.floor(rng.next() * dirs.length)] });   // Shift range
     const page3 = acts.abilities.filter(a => a.enabled).map(a => ({ action: 'ability', abilityId: a.id }));
     const r = rng.next();
     let page = r < 0.7 ? page1 : r < 0.9 ? page2 : page3;
@@ -284,7 +289,10 @@ export function attentivePlayer(rng, { best = 0.75 } = {}) {
   return {
     choose(character, combat) {
       if (combat.enemyId !== enemyId || combat.exchange === 1) reset(combat.enemyId);
-      const moves = expect(combat);
+      // Out of its reach the enemy chases or holds back: plain to see, so it expects that.
+      const moves = combat.current.step.when === 'chase'
+        ? possibleMoves(combat).map(({ v, p }) => ({ m: v, p }))
+        : expect(combat);
       const guess = moves.length ? moves[0].m.target || TARGETS[0] : TARGETS[0];
       const ranked = rankChoices(character, combat, allChoices(character, combat),
         moves.map(({ m, p }) => ({ cb: imagine(combat, m), p })), guess);
@@ -292,6 +300,7 @@ export function attentivePlayer(rng, { best = 0.75 } = {}) {
       return ranked[1 + Math.floor(rng.next() * Math.min(2, ranked.length - 1))].ch;
     },
     observe(combatBefore, choice) {
+      if (combatBefore.current.step.when === 'chase') return;   // chasing isn't part of its pattern
       const k = seenMove(combatBefore, choice);
       seen[k] = (seen[k] || 0) + 1;
       seq.push(k);
@@ -323,7 +332,8 @@ export function newPlayer(rng) {
       const r = rng.next();
       const attacks = acts.attacks.filter(a => a.enabled);
       const abilities = acts.abilities.filter(a => a.enabled);
-      // Holding a weapon that can't reach: it notices the greyed-out attacks and tries an ability (Plan B switches back).
+      // Its weapon can't reach: it notices the greyed-out attacks and steps in, or tries an ability (Plan B switches back).
+      if (!attacks.length && acts.move.closeIn && rng.next() < 0.5) return { action: 'move', dir: 'in' };
       if (!attacks.length && abilities.length && rng.next() < 0.7) return { action: 'ability', abilityId: abilities[0].id };
       if (r < 0.6 && (attacks.length || abilities.length)) {
         if (abilities.length && rng.next() < 0.2) return { action: 'ability', abilityId: abilities[Math.floor(rng.next() * abilities.length)].id };

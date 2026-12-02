@@ -1157,39 +1157,6 @@ baseTest('Block-breaker: using it does not move the pattern on', () => noChanceM
   eq(step(s), 'w1', 'the loop resumes where it was');
 }));
 
-// --- Retreat ------------------------------------------------------------------------------------
-
-test('Retreat: the enemy’s committed attack lands as a free hit; Block doesn’t apply; it isn’t a defeat', () => {
-  const s = force(fight(), 'w1-legs');                          // claws → Legs
-  const r = C.retreat(s.c, s.cb);
-  eq(r.combat.outcome, 'retreat');
-  eq(r.character.attrs.AGI.stamina, 6 - CLAW, 'its claws land as you go');
-  ok(r.lines.some(l => l.startsWith('Its claws rake your legs')), r.lines.join(' | '));
-  ok(r.events.some(e => e.type === 'hit' && e.who === 'enemy' && e.target === 'legs'), 'shown on screen');
-});
-test('Retreat: when it was about to Block, its next attack in the pattern lands instead', () => {
-  const s = force(act(fight(), { action: 'pray' }), 'w2-guard');   // w2: Block
-  const mv = C.retreatMove(s.cb);
-  eq([mv.action, mv.weapon, mv.target], ['attack', 'claws', 'right'], 'step 3’s main move');
-  ok(totalStamina(C.retreat(s.c, s.cb).character) < totalStamina(s.c));
-});
-test('Retreat: the free hit can end the fight (then it is a defeat)', () => {
-  const s = force(fight(), 'w1-legs');
-  for (const k of ['STR', 'WIS', 'FAI']) s.c.attrs[k].stamina = 0;
-  s.c.attrs.AGI.stamina = 1;
-  eq(C.retreat(s.c, s.cb).combat.outcome, 'defeat');
-});
-test('Retreat: an enemy marked noRetreat can’t be Retreated from (for bosses; neither slice enemy is)', () => {
-  ok(!ENEMIES.werewolf.noRetreat && !ENEMIES.barrowKnight.noRetreat);
-  ENEMIES.werewolf.noRetreat = true;
-  try {
-    const s = fight();
-    eq(C.availableActions(s.c, s.cb).page1[4].enabled, false);
-    throws(() => C.retreat(s.c, s.cb));
-  } finally { delete ENEMIES.werewolf.noRetreat; }
-  eq(C.availableActions(fight().c, fight().cb).page1[4], { id: 'retreat', name: 'Retreat', enabled: true });
-});
-
 test('Block refills only when it stops an attack: Blocking when the enemy doesn’t attack refills nothing', () => {
   const s = force(act(fight(), { action: 'pray' }), 'w2-guard');   // it Blocks too: nothing comes at you
   s.c.attrs.WIS.stamina = 2;
@@ -1206,41 +1173,142 @@ test('Enemy Blocks follow the same rule: they refill only when they stop your at
   eq(act(s, { action: 'attack', attackId: 'slash' }).cb.enemy.stamina.FAI, 1, 'it stopped your Slash: +10% of FAI 2, rounded up');
 });
 
-// Find a fight whose first exchange shows a Fortune opening, where a lucky Retreat succeeds (or fails).
-function luckyRetreat(want) {
-  for (let seed = 1; seed < 20000; seed++) {
-    const c = practiceFighter();
-    const cb = C.startCombat(c, 'werewolf', { seed });
-    if (!cb.current.fortune.open || C.moveFor(cb).action !== 'attack') continue;
-    const r = C.retreat(c, cb, { lucky: true });
-    if (r.lines[1].startsWith('Lucky!') === want) return { c, cb, r };
-  }
-  throw new Error('no seed');
-}
-test('Retreat, lucky: any lucky number and you slip away before it strikes – no free hit', () => {
-  const { c, r } = luckyRetreat(true);
-  eq(r.combat.outcome, 'retreat');
-  eq(staminaOf(r.character), staminaOf(c), 'no free hit');
-  ok(r.lines[1].includes('You slip away before it can strike.'), r.lines.join(' | '));
-  ok(!r.events.some(e => e.type === 'hit'));
-});
-test('Retreat, lucky: no lucky number and it is a normal Retreat – the free hit lands, nothing more', () => {
-  const { c, cb, r } = luckyRetreat(false);
-  eq(r.combat.outcome, 'retreat');
-  ok(r.lines[1].startsWith('No luck.'), r.lines.join(' | '));
-  const plainRetreat = C.retreat(c, cb);
-  eq(staminaOf(r.character), staminaOf(plainRetreat.character), 'the same free hit as a normal Retreat');
-  eq(r.combat.player.conditions, cb.player.conditions, 'no Off-Balance on top');
-});
-test('Retreat, lucky: without a Fortune opening it is a normal Retreat (no dice)', () => {
-  const s = force(fight(), 'w1-legs');                      // force() closes the opening
-  const r = C.retreat(s.c, s.cb, { lucky: true });
-  ok(!r.lines.some(l => l.startsWith('Lucky!') || l.startsWith('No luck.')));
-  eq(r.character.attrs.AGI.stamina, 6 - CLAW);
-});
-
 test('A new Fighter starts with both Level 1 abilities, Plan B and Crusher', () => {
   eq(practiceFighter().abilities, ['planB', 'crusher']);
   const a = C.availableActions(fight().c, fight().cb).abilities;
   eq(a.map(x => [x.id, x.target]), [['planB', 'right'], ['crusher', 'head']]);
+});
+
+// --- Distance: Close, Approach, Far; Shift range; Retreat ---------------------------------------
+
+const atFar = (s) => { s.cb.distance = 'Far'; s.cb.current.fortune.open = false; return s; };
+// Let the werewolf's claws reach Far for a test (no slice enemy can).
+function clawsReachFar(fn) {
+  const saved = WEAPONS.claws.reach; WEAPONS.claws.reach = 'Ranged';
+  try { return fn(); } finally { WEAPONS.claws.reach = saved; }
+}
+
+test('Fights start at the enemy’s own range: werewolf Close, knight Approach', () => {
+  eq(fight().cb.distance, 'Close'); eq(fight('barrowKnight').cb.distance, 'Approach');
+});
+test('Shift range: back off and close in, one step at a time; each takes your turn', () => {
+  let s = force(fight(), 'w1-legs');                       // claws → Legs (Close reach)
+  let r = act(s, { action: 'move', dir: 'out' });
+  eq(r.cb.distance, 'Approach');
+  eq(staminaOf(r.c), staminaOf(s.c), 'its claws can’t reach you at Approach');
+  ok(r.lines.some(l => l.includes("can't reach you at Approach")), r.lines.join(' | '));
+  throws(() => C.submitAction(s.c, s.cb, { action: 'move', dir: 'in' }), 'already at Close');
+  const far = atFar(fight());
+  throws(() => C.submitAction(far.c, far.cb, { action: 'move', dir: 'out' }), 'already at Far');
+  eq(C.availableActions(far.c, far.cb).move, { distance: 'Far', closeIn: true, backOff: false, retreat: true, enemyReachesFar: false });
+});
+test('Reach: the dagger reaches only at Close; the sword at Close and Approach; nothing at Far', () => {
+  const k = holdDagger(fight('barrowKnight'));
+  ok(C.availableActions(k.c, k.cb).attacks.every(a => !a.enabled), 'dagger at Approach: can’t reach');
+  k.cb.distance = 'Close';
+  ok(C.availableActions(k.c, k.cb).attacks.every(a => a.enabled), 'step inside: the dagger reaches');
+  const f = atFar(fight());
+  ok(C.availableActions(f.c, f.cb).attacks.every(a => !a.enabled), 'sword at Far: can’t reach');
+});
+test('Out of its reach, the enemy chases (closes a step and strikes) or holds back', () => {
+  const s = fight(); s.cb.distance = 'Approach';
+  const opts = C.chaseOptions(ENEMIES.werewolf, s.cb);
+  eq(opts.map(o => o.step.id), ['chase', 'hold']);
+  eq(opts[0].p, ENEMIES.werewolf.chase);
+  ok(ENEMIES.werewolf.chase > ENEMIES.barrowKnight.chase, 'the werewolf is faster to follow than the knight');
+  // It chases: it closes to Close and its attack lands.
+  const cb = C.beginExchange(s.c, { ...s.cb, exchange: s.cb.exchange - 1 });
+  const chase = { c: s.c, cb: C.withVariant(cb, cb.current.options[0].step.variants[0].id) };
+  chase.cb.current.fortune.open = false;
+  const r = act(chase, { action: 'pray' });
+  eq(r.cb.distance, 'Close');
+  ok(totalStamina(r.c) < totalStamina(s.c), 'it strikes as it closes');
+});
+test('The werewolf’s Pounce doubles as its leap back in when it is ready', () => {
+  const s = fight(); s.cb.distance = 'Approach'; s.cb.enemy.breakerCooldown = 0;
+  const v = C.chaseOptions(ENEMIES.werewolf, s.cb)[0].step.variants[0];
+  eq([v.name, v.unblockable, v.advance], ['Pounce', true, true]);
+  s.cb.enemy.breakerCooldown = 2;
+  ok(!C.chaseOptions(ENEMIES.werewolf, s.cb)[0].step.variants[0].breaker, 'cooling down: an ordinary lunge');
+});
+test('A heavy weapon is awkward at Close: the greatsword has Disadvantage', () => {
+  // Its low swing (Drawn) against your Crusher (Drawn) at the head: same speed, both land.
+  const at = (d) => {
+    const x = plain(fight('barrowKnight')); x.cb = C.withVariant(x.cb, 'k1-legs'); x.cb.distance = d;
+    return totalStamina(x.c) - totalStamina(act(x, { action: 'ability', abilityId: 'crusher' }).c);
+  };
+  ok(at('Close') < at('Approach'), `Close ${at('Close')} < Approach ${at('Approach')}`);
+});
+test('Moving and Blocking draw no counter', () => {
+  ok(!R.isPredictable([{ action: 'move', target: null }, { action: 'move', target: null }]));
+});
+test('Lucky Back off: only when its attack would still reach; any lucky number and you slip away unhurt', () => {
+  // Knight greatsword (Approach reach): backing off from Close to Approach is still in reach.
+  for (let seed = 1; seed < 5000; seed++) {
+    const c = practiceFighter();
+    const cb = C.startCombat(c, 'barrowKnight', { seed });
+    if (!cb.current.fortune.open || C.moveFor(cb).action !== 'attack' || C.moveFor(cb).weapon !== 'greatsword') continue;
+    cb.distance = 'Close';
+    const r = C.submitAction(c, cb, { action: 'move', dir: 'out', lucky: true });
+    if (!r.lines.some(l => l.startsWith('Lucky!'))) continue;
+    ok(r.lines.includes('You slip back before it can strike.'), r.lines.join(' | '));
+    eq(totalStamina(r.character), totalStamina(c), 'no hit');
+    eq(r.combat.player.conditions, [], 'no Off-Balance');
+    return;
+  }
+  throw new Error('no seed');
+});
+test('Lucky Back off when its attack can’t reach anyway: no dice are rolled and the opening stays', () => {
+  for (let seed = 1; seed < 5000; seed++) {
+    const c = practiceFighter();
+    const cb = C.startCombat(c, 'werewolf', { seed });
+    if (!cb.current.fortune.open || C.moveFor(cb).action !== 'attack') continue;
+    const r = C.submitAction(c, cb, { action: 'move', dir: 'out', lucky: true });   // claws can't reach Approach
+    ok(!r.lines.some(l => l.startsWith('Lucky!') || l.startsWith('No luck.')), r.lines.join(' | '));
+    return;
+  }
+  throw new Error('no seed');
+});
+test('Retreat: only from Far range; free there (nothing of the werewolf’s reaches Far); not a defeat', () => {
+  const s = force(fight(), 'w1-legs');
+  throws(() => C.retreat(s.c, s.cb), 'not from Close');
+  eq(C.availableActions(s.c, s.cb).page1[4].enabled, false);
+  const f = atFar(force(fight(), 'w1-legs'));
+  eq(C.availableActions(f.c, f.cb).page1[4].enabled, true);
+  const r = C.retreat(f.c, f.cb);
+  eq(r.combat.outcome, 'retreat');
+  eq(staminaOf(r.character), staminaOf(f.c), 'no free hit');
+  ok(!r.events.some(e => e.type === 'hit'));
+});
+test('Retreat from Far against an enemy that can reach Far: its attack lands as a free hit, unless you are lucky', () => clawsReachFar(() => {
+  const f = atFar(force(fight(), 'w1-legs'));
+  const r = C.retreat(f.c, f.cb);
+  eq(r.character.attrs.AGI.stamina, 6 - CLAW, 'its claws land as you go; Block doesn’t apply');
+  eq(r.combat.outcome, 'retreat');
+  // It can end the fight.
+  const d = atFar(force(fight(), 'w1-legs'));
+  for (const k of ['STR', 'WIS', 'FAI']) d.c.attrs[k].stamina = 0;
+  d.c.attrs.AGI.stamina = 1;
+  eq(C.retreat(d.c, d.cb).combat.outcome, 'defeat');
+  // Lucky: any lucky number and no hit; none and it is a normal Retreat (no Off-Balance).
+  let seen = { win: false, lose: false };
+  for (let seed = 1; seed < 20000 && !(seen.win && seen.lose); seed++) {
+    const c = practiceFighter();
+    const cb = C.startCombat(c, 'werewolf', { seed });
+    if (!cb.current.fortune.open || C.moveFor(cb).action !== 'attack') continue;
+    cb.distance = 'Far';
+    const r2 = C.retreat(c, cb, { lucky: true });
+    if (r2.lines[1].startsWith('Lucky!')) { seen.win = true; eq(staminaOf(r2.character), staminaOf(c)); }
+    else { seen.lose = true; ok(totalStamina(r2.character) < totalStamina(c)); eq(r2.combat.player.conditions, cb.player.conditions); }
+  }
+  ok(seen.win && seen.lose, 'both outcomes seen');
+}));
+test('Retreat: an enemy marked noRetreat can’t be Retreated from (for bosses; neither slice enemy is)', () => {
+  ok(!ENEMIES.werewolf.noRetreat && !ENEMIES.barrowKnight.noRetreat);
+  ENEMIES.werewolf.noRetreat = true;
+  try {
+    const s = atFar(fight());
+    eq(C.availableActions(s.c, s.cb).page1[4].enabled, false);
+    throws(() => C.retreat(s.c, s.cb));
+  } finally { delete ENEMIES.werewolf.noRetreat; }
 });

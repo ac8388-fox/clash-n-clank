@@ -338,7 +338,9 @@ Combat is simultaneous action with pauses: time stops, the player reads the enem
 
 **Block-breaker:** every enemy has one strong, unblockable attack with a cooldown (3 exchanges in the slice: used on exchange 0, it is ready again on exchange 4). Each exchange the player Blocks right after Blocking takes one more exchange off its cooldown (never below ready), and the enemy is more likely to use it when it is ready and the player has been Blocking. Its cooldown shows on the enemy's name tag. Blocking doesn't draw a counter; the block-breaker is its cost.
 
-**Retreat:** the player can leave a fight and go back to the place they came from (the journey takes time like any journey). It costs one free hit: the enemy's next move in its pattern lands as they go, and Block doesn't apply. It isn't a defeat. The enemy stays wounded if the player comes back, until the player Sleeps; Sleeping lets it recover too. Some enemies (bosses) allow no retreat. When a Fortune opening shows, Retreat can be a lucky attempt: any lucky number and the player slips away before the enemy strikes, with no free hit; none and it is a normal Retreat, with no extra penalty.
+**Distance and Shift range:** fights happen at Close, Approach, or Far. A weapon reaches its own range and nearer; out of reach, an attack can't be made, and an enemy's misses. Heavy weapons are awkward at Close (Disadvantage). Shift range (the last carousel page) closes in or backs off one step and takes the player's turn; it happens first, so the enemy's attack must reach the new distance. When a Fortune opening shows and the enemy's attack would still reach, Back off can be a lucky attempt: any lucky number and the player slips back unhurt. When the player is out of its reach, an enemy chases (closes a step and strikes) or holds back, by how quick it is.
+
+**Retreat:** only from Far range. It is free, unless the enemy has an attack that reaches Far; then that attack lands as the player goes unless a lucky attempt succeeds. The player goes back to the place they came from (the journey takes time like any journey). It isn't a defeat. The enemy stays wounded if the player comes back, until the player Sleeps; Sleeping lets it recover too. Some enemies (bosses) allow no retreat.
 
 **Pray:** gain one random combat TPT, or two if the enemy didn't attack or use an offensive item or ability that exchange.
 
@@ -421,7 +423,7 @@ The screen is a tall vertical diamond of four choices under a text-and-pixel-art
 
 **Carousel**
 
-- Page 1 (it opens first) is the weapon's four attacks, each on the side it hits (Head up, Left left, Right right, Legs down). Every combat-usable ability (class, racial, occupation) fills the middle pages, four at a time, each on the side it hits where free. The last page, however many ability pages there are, is Pray (up), Item (left), Block (down), and Retreat (right).
+- Page 1 (it opens first) is the weapon's four attacks, each on the side it hits (Head up, Left left, Right right, Legs down). Every combat-usable ability (class, racial, occupation) fills the middle pages, four at a time, each on the side it hits where free. The last page, however many ability pages there are, is Pray (up), Item (left), Block (down), and Shift range (right).
 - The carousel wraps around both ways, so the last page sits right behind page 1: one swipe back from page 1 reaches Pray, Item, and Block; one swipe forward reaches the abilities. The page dots show the wrap.
 - New abilities are added to the next open slot; outside combat, the player can rearrange them.
 - Spent abilities stay in place, grayed out with their reset condition, so positions never shift.

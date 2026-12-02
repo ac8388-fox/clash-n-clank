@@ -42,7 +42,7 @@ import {
   computeHit, blockResult, applyDamage, damageCharacter, isDefeated, staminaOf,
   tellWorkChance, readingLead, tellLevelAfterNight, TELL_LEVEL, TELL_NAME,
   useAttribute, actionAttribute, isPredictable, tickCooldowns, restoreStamina,
-  lowestPool, lowestPoolWithRoom, blockRefill, drinkDraught, applyCombatFatigue, wearItem, isBroken, missChance, inReach,
+  lowestPool, lowestPoolWithRoom, blockRefill, drinkDraught, applyCombatFatigue, wearItem, isBroken, missChance, inReach, DISTANCES,
 } from './rules.js';
 import { createRng, pickDistinct } from './random.js';
 
@@ -145,6 +145,47 @@ export function focusTarget(history) {
   return best;
 }
 
+// ---------------------------------------------------------------------------
+// Distance: Close, Approach, Far
+// ---------------------------------------------------------------------------
+
+// Can any of the enemy's weapons reach this distance?
+export function enemyReaches(enemy, distance) {
+  return enemy.weapons.some(id => inReach(getWeapon(id), distance));
+}
+export const nearer = (d) => DISTANCES[Math.max(0, DISTANCES.indexOf(d) - 1)];
+export const farther = (d) => DISTANCES[Math.min(DISTANCES.length - 1, DISTANCES.indexOf(d) + 1)];
+
+// When the player is out of its reach, the enemy chases: with its chase
+// chance it closes one step and strikes in the same move (its next attack in
+// the pattern, or its block-breaker if that is ready and is a leap, like the
+// werewolf's Pounce); otherwise it holds back for the exchange.
+export function chaseOptions(enemy, combat) {
+  const chase = enemy.chase ?? 0.5;
+  const b = enemy.breaker;
+  const leap = b && b.leaps && (combat.enemy.breakerCooldown || 0) === 0 && enemyReachesAfterStep(enemy, combat.distance, b.weapon);
+  const strike = leap
+    ? { id: 'chase-' + b.id, name: b.name, action: 'attack', weapon: b.weapon, target: b.target, clash: b.target,
+        unblockable: true, bonus: b.bonus || 0, breaker: true, advance: true }
+    : { ...nextPatternAttack(enemy, combat), id: 'chase-lunge', advance: true };
+  return [
+    { step: { id: 'chase', when: 'chase', variants: [strike] }, p: chase },
+    { step: { id: 'hold', when: 'chase', variants: [{ id: 'hold', action: 'hold' }] }, p: 1 - chase },
+  ].filter(o => o.p > 0);
+}
+function enemyReachesAfterStep(enemy, distance, weaponId) {
+  return inReach(getWeapon(weaponId), nearer(distance));
+}
+// The enemy's next attack in its pattern (the main move of the coming steps).
+function nextPatternAttack(enemy, combat) {
+  const loop = loopSteps(enemy);
+  for (let k = 0; k < loop.length; k++) {
+    const v = loop[(combat.enemy.loopIndex + k) % loop.length].variants[0];
+    if (v.action === 'attack') return v;
+  }
+  return { action: 'attack', weapon: enemy.weapons[0], target: 'legs', clash: 'legs' };
+}
+
 // The steps the enemy could take this exchange, with their chances. This is
 // everything a player who knows the patterns could work out; the engine then
 // picks one with the seeded random function.
@@ -156,6 +197,8 @@ export function stepOptions(combat) {
 
   const below = enemy.pattern.find(s => s.when === 'below50');
   if (below && !E.enrageUsed && sum(E.stamina) < sum(E.totals) / 2) return [{ step: below, p: 1 }];
+  // Out of its reach: it chases (closes one step and strikes) or holds back.
+  if (!enemyReaches(enemy, combat.distance)) return chaseOptions(enemy, combat);
   if (h.length >= 2 && isPredictable(h)) return [{ step: counterStep(enemy, h[h.length - 1]), p: 1 }];
 
   let base = null;
@@ -392,6 +435,7 @@ export function moveTell(level, move, rng) {
   if (level >= 3) {
     const text = move.action === 'attack' ? `It's going for ${YOUR_PART[move.target]}.`
       : move.action === 'block' ? 'It will block instead of striking.'
+      : move.action === 'hold' ? 'It will hold back this time.'
       : "It's about to throw back its head and howl.";
     return { level: 3, ruledOut: TARGETS.filter(t => t !== hit), attacking: move.action === 'attack',
              exact: { action: move.action, target: move.target || null }, text };
@@ -452,6 +496,7 @@ export function startCombat(character, enemyId, { seed = 1, timeOfDay = 'Morning
     },
     current: null,
     pendingClash: null,
+    distance: enemy.range,       // Close, Approach, or Far: starts at the enemy's own range
     stats: { playerAttacks: 0, playerMisses: 0, enemyAttacks: 0, enemyMisses: 0, chanceMisses: 0, situationalMisses: 0,
              clashWins: 0, clashLosses: 0, playerBlocks: 0, blocksBroken: 0, breakers: 0, enemyBlocks: 0 },
     log: [`${enemy.name}: “${enemy.line}”`],
@@ -517,7 +562,8 @@ export function availableActions(character, combat) {
   const P = clone(combat.player);
   const weapon = currentWeapon(character, P);
   const enemy = getEnemy(combat.enemyId);
-  const reach = !!weapon && inReach(weapon, enemy.range);
+  const distance = combat.distance || enemy.range;
+  const reach = !!weapon && inReach(weapon, distance);
   // The weapon in hand's four attacks (main first); out of reach, they can't be chosen.
   const attacks = weapon ? weapon.attacks.map(a => ({
     id: a.id, name: a.name, target: a.target, speed: a.speed, damage: a.damage || 0, main: !!a.main,
@@ -529,8 +575,11 @@ export function availableActions(character, combat) {
     { id: 'attack', name: main ? main.name : 'Attack', enabled: !!main && reach, weapon: weapon && weapon.name, attack: main, reach },
     { id: 'block',  name: 'Block',  enabled: true },
     { id: 'item',   name: 'Item',   enabled: draughtCount(character) > 0, detail: `Herbal draught ×${draughtCount(character)}` },
-    { id: 'retreat', name: 'Retreat', enabled: !enemy.noRetreat },
+    { id: 'retreat', name: 'Retreat', enabled: !enemy.noRetreat && distance === 'Far' },
   ];
+  // Shift range: close in (not at Close), back off (not at Far); at Far, Retreat.
+  const move = { distance, closeIn: distance !== 'Close', backOff: distance !== 'Far',
+                 retreat: !enemy.noRetreat && distance === 'Far', enemyReachesFar: enemyReaches(enemy, 'Far') };
   const abilities = character.abilities.filter(id => !getAbility(id).passive).map(id => {
     const a = getAbility(id);
     const cd = character.cooldowns[id] || 0;
@@ -541,7 +590,7 @@ export function availableActions(character, combat) {
     return { id, name: a.name, enabled: cd === 0 && !!weapon && !winded && canReach, cooldownLeft: cd, speed: a.speed, winded,
              target, reach: canReach };
   });
-  return { page1, attacks, abilities, weapon: weapon && weapon.name, reach };
+  return { page1, attacks, abilities, weapon: weapon && weapon.name, reach, move };
 }
 
 // ---------------------------------------------------------------------------
@@ -574,12 +623,20 @@ export function submitAction(characterIn, combatIn, choice) {
     if (!c.abilities.includes(ability.id)) throw new Error('You have not learned ' + ability.name);
     if (c.cooldowns[ability.id]) throw new Error(ability.name + ' is cooling down');
     if (ability.speed === 'Drawn' && hasTrait(c, 'winded')) throw new Error('Winded: you can’t use Drawn actions');
-  } else if (!['pray', 'attack', 'block', 'item'].includes(action)) {
+  } else if (!['pray', 'attack', 'block', 'item', 'move'].includes(action)) {
     throw new Error('Unknown action: ' + action);
   }
   const isAttack = action === 'attack' || action === 'ability';
   const targeted = isAttack;                 // a Block covers every spot; it asks no target
   if (action === 'item' && draughtCount(c) === 0) throw new Error('No items left');
+  // Shift range: one step closer ('in') or farther ('out'). Retreat (from Far) is retreat().
+  const distanceBefore = cb.distance || enemy.range;
+  let distanceAfter = distanceBefore;
+  if (action === 'move') {
+    if (choice.dir === 'in' && distanceBefore !== 'Close') distanceAfter = nearer(distanceBefore);
+    else if (choice.dir === 'out' && distanceBefore !== 'Far') distanceAfter = farther(distanceBefore);
+    else throw new Error(choice.dir === 'in' ? 'You are already as close as you can get.' : 'You are already at Far range: Retreat from here.');
+  }
 
   const weapon = currentWeapon(c, P);
   if (isAttack && !weapon) throw new Error('No usable weapon');
@@ -599,7 +656,7 @@ export function submitAction(characterIn, combatIn, choice) {
   if (targeted && !TARGETS.includes(choice.target)) throw new Error('Choose Head, Left, Right, or Legs');
 
   // Using an attribute: counts toward fatigue; at 0 stamina it wears Natural down.
-  const attr = actionAttribute(action, { weapon, ability, item: action === 'item' ? CONSUMABLES.herbalDraught : null });
+  const attr = action === 'move' ? 'AGI' : actionAttribute(action, { weapon, ability, item: action === 'item' ? CONSUMABLES.herbalDraught : null });
   if (attr) {                                // an Item uses no attribute unless it says so
     c = useAttribute(c, attr);
     P.usage[attr] += 1;
@@ -608,13 +665,16 @@ export function submitAction(characterIn, combatIn, choice) {
 
   // Lucky attempt: only when a Fortune opening is showing (not on a Block).
   let lucky = null;
-  if (choice.lucky && cb.current.fortune.open && action !== 'block') {
+  // A move can be a lucky attempt only when the enemy's attack would still reach you after it.
+  const moveCanBeLucky = action === 'move' && mv.action === 'attack' &&
+    inReach(getWeapon(mv.weapon), mv.advance ? nearer(distanceAfter) : distanceAfter);
+  if (choice.lucky && cb.current.fortune.open && action !== 'block' && (action !== 'move' || moveCanBeLucky)) {
     const rolls = rollLuckyDice(luckOf(c), rng);
     lucky = { rolls, ...luckyResult(rolls, c.luckyNumber) };
     cb.current.fortune.open = false;
     const shown = rolls.map(r => `d${r.sides}: ${r.value}`).join(', ');
     lines.push(lucky.success
-      ? `Lucky! (${shown}) Critical ×${lucky.multiplier}.`
+      ? (action === 'move' ? `Lucky! (${shown})` : `Lucky! (${shown}) Critical ×${lucky.multiplier}.`)
       : `No luck. (${shown})`);
   }
 
@@ -623,6 +683,7 @@ export function submitAction(characterIn, combatIn, choice) {
   if (isAttack) pSpeed = SPEED_RANK[action === 'ability' ? ability.speed : attack.speed];
   else if (action === 'pray') pSpeed = SPEED_RANK.Fair;
   else if (action === 'item') pSpeed = SPEED_RANK[CONSUMABLES.herbalDraught.speed];
+  else if (action === 'move') pSpeed = SPEED_RANK.Fair;
   if (pSpeed !== null) {
     if (hasCondition(P, 'hindered')) pSpeed -= 1;
     if (P.speedPenaltyNext) pSpeed -= 1;
@@ -710,9 +771,19 @@ export function submitAction(characterIn, combatIn, choice) {
   }
 
   // --- 7. Resolve, in speed order ------------------------------------------
+  // A move happens first: the enemy's attack this exchange must reach the new
+  // distance. A lucky move (any lucky number) slips away before it strikes.
+  let slipped = false;
+  if (action === 'move') {
+    cb.distance = distanceAfter;
+    lines.push(choice.dir === 'in' ? `You close in to ${distanceAfter} range.` : `You back off to ${distanceAfter} range.`);
+    events.push({ type: 'move', who: 'player', distance: distanceAfter });
+    if (lucky && lucky.success) { slipped = true; lines.push('You slip back before it can strike.'); }
+  }
+  if (mv.action === 'hold') lines.push('It holds back, watching you.');
   const actors = [];
-  if (action !== 'block') actors.push({ side: 'player', speed: pSpeed });
-  if (mv.action === 'attack' || mv.action === 'enrage') actors.push({ side: 'enemy', speed: eSpeed });
+  if (action !== 'block' && action !== 'move') actors.push({ side: 'player', speed: pSpeed });
+  if ((mv.action === 'attack' && !slipped) || mv.action === 'enrage') actors.push({ side: 'enemy', speed: eSpeed });
   actors.sort((a, b) => b.speed - a.speed);
 
   const canceled = new Set();
@@ -732,6 +803,11 @@ export function submitAction(characterIn, combatIn, choice) {
         lines.push('It howls at the moon. It is Enraged!');
         events.push({ type: 'enrage' });
       } else if (a.side === 'enemy' && !enemyDown) {
+        if (mv.advance) {                                       // a chase: it closes one step as it strikes
+          cb.distance = nearer(cb.distance || enemy.range);
+          lines.push(`It closes in to ${cb.distance} range.`);
+          events.push({ type: 'move', who: 'enemy', distance: cb.distance });
+        }
         const staggered = resolveEnemy(ctx, { weaponId: mv.weapon, target: mv.target, enemyAttackMod, move: mv,
                                               playerBlocking: action === 'block', playerBlockMod });
         if (staggered) for (const b of actors.slice(i + group.length)) if (b.side === 'player') canceled.add('player');
@@ -740,8 +816,9 @@ export function submitAction(characterIn, combatIn, choice) {
     i += group.length;
   }
 
-  // Lucky attempt with no lucky number: a free Basic Attack and Off-Balance.
-  if (lucky && !lucky.success && !isDefeated(E.stamina) && !isDefeated(staminaOf(ctx.c))) {
+  // Lucky attempt with no lucky number: a free Basic Attack and Off-Balance
+  // (a lucky move that fails is just a normal move: no extra penalty).
+  if (lucky && !lucky.success && action !== 'move' && !isDefeated(E.stamina) && !isDefeated(staminaOf(ctx.c))) {
     lines.push('It seizes the opening!');
     resolveEnemy(ctx, {
       weaponId: mv.action === 'attack' ? mv.weapon : enemy.weapons[0],
@@ -880,7 +957,7 @@ function playerMisses(ctx, o) {
   const w = o.weapon.name.toLowerCase();
   let line = null;
   if (hasCondition(cb.player, 'offBalance')) line = `Off-Balance, your ${w} swings wide.`;
-  else if (!inReach(o.weapon, enemy.range)) line = `Your ${w} can't reach it at ${enemy.range} range.`;
+  else if (!inReach(o.weapon, cb.distance || enemy.range)) line = `Your ${w} can't reach it at ${cb.distance || enemy.range} range.`;
   else if (mv.shifts && o.eSpeed !== null && o.eSpeed >= o.pSpeed) line = `It sidesteps; your ${w} cuts empty air.`;
   if (line) cb.stats.situationalMisses += 1;
   else {
@@ -920,8 +997,18 @@ function resolveEnemy(ctx, o) {
   const E = cb.enemy;
   const weapon = getWeapon(o.weaponId);
 
+  // Out of reach at this distance: it can't hit you.
+  const distance = cb.distance || enemy.range;
+  if (!inReach(weapon, distance)) {
+    lines.push(`Its ${weapon.name.toLowerCase()} can't reach you at ${distance} range.`);
+    ctx.events.push({ type: 'miss', who: 'enemy', target: o.target });
+    return false;
+  }
+  // A heavy weapon is awkward at Close: Disadvantage.
+  let mod = o.enemyAttackMod;
+  if ((weapon.traits || []).includes('heavy') && distance === 'Close') mod = mod === 'advantage' ? null : 'disadvantage';
   let dmg = computeHit({
-    weapon, totals: E.totals, modifier: o.enemyAttackMod,
+    weapon, totals: E.totals, modifier: mod,
     armorWeight: playerArmorWeight(ctx.c, o.target),
   });
   dmg += enemy.damageBonus || 0;
@@ -1045,26 +1132,30 @@ export function retreatMove(combat) {
   return { id: 'retreat-hit', action: 'attack', weapon: enemy.weapons[0], target: 'legs', clash: 'legs' };
 }
 
-// Retreat: leave the fight. It costs one free hit (the enemy's next move in its
-// pattern lands as the player goes; Block doesn't apply, and it can't miss).
-// combat.outcome becomes 'retreat' (not a defeat), or 'defeat' if the hit ends
-// it. Enemies marked noRetreat (bosses) can't be Retreated from.
-// A lucky attempt (choice.lucky, while a Fortune opening shows): any lucky
-// number and the player slips away before the enemy strikes, with no free
-// hit; none and it is a normal Retreat (no extra penalty, no Off-Balance).
+// Retreat: leave the fight. It happens only from Far range (back off to get
+// there). It is free, unless the enemy has an attack that reaches Far: then
+// that attack lands as a free hit (Block doesn't apply, it can't miss) unless
+// a lucky attempt succeeds. combat.outcome becomes 'retreat' (not a defeat), or
+// 'defeat' if the hit ends it. Enemies marked noRetreat (bosses) can't be
+// Retreated from. A lucky attempt (choice.lucky, with a Fortune opening): any
+// lucky number and the player slips away before the enemy strikes; none and
+// it is a normal Retreat (no extra penalty, no Off-Balance).
 // Returns { character, combat, lines, events }.
 export function retreat(characterIn, combatIn, { lucky = false } = {}) {
   if (combatIn.outcome) throw new Error('The fight is over.');
   if (combatIn.pendingClash) throw new Error('A Clash is waiting for a direction.');
   const enemy = getEnemy(combatIn.enemyId);
   if (enemy.noRetreat) throw new Error(`There is no retreat from the ${enemy.name.toLowerCase()}.`);
+  if ((combatIn.distance || enemy.range) !== 'Far') throw new Error('Back off to Far range first, then Retreat.');
   const c = clone(characterIn);
   const cb = clone(combatIn);
   const lines = ['You turn and run.'];
   const events = [];
   const ctx = { c, cb, enemy, step: stepFor(cb), mv: moveFor(cb), ability: null, lines, rng: createRng(cb.rngState), lucky: null, events };
-  let slipped = false;
-  if (lucky && cb.current.fortune.open) {
+  // From Far, only an enemy with an attack that reaches Far can hit you as you go.
+  const exposed = enemyReaches(enemy, 'Far');
+  let slipped = !exposed;
+  if (exposed && lucky && cb.current.fortune.open) {
     const rolls = rollLuckyDice(luckOf(c), ctx.rng);
     const res = luckyResult(rolls, c.luckyNumber);
     cb.current.fortune.open = false;
@@ -1117,7 +1208,7 @@ function cleanup(ctx) {
   // more off when the player Blocks two exchanges running (never below ready).
   const breaker = enemy.breaker;
   if (breaker) {
-    if (step.id === 'breaker') { E.breakerCooldown = breaker.cooldown + 1; cb.stats.breakers += 1; }
+    if (step.id === 'breaker' || (ctx.mv && ctx.mv.breaker)) { E.breakerCooldown = breaker.cooldown + 1; cb.stats.breakers += 1; }
     const h = P.history;
     const twoBlocks = h.length >= 2 && h[h.length - 1].action === 'block' && h[h.length - 2].action === 'block';
     E.breakerCooldown = Math.max(0, (E.breakerCooldown || 0) - 1 - (twoBlocks ? 1 : 0));

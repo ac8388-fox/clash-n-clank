@@ -15,7 +15,9 @@ export function statsFor(character) {
 export function resultLines(lines) {
   return (lines || []).map(t => ({
     text: t,
-    cls: /^(Its |It wins the Clash|You collapse|Off-Balance, your|Your .* (swings wide|can't reach)|It sidesteps|No luck|It seizes)/.test(t) ? 'bad' : '',
+    // Red for harm to you; its attacks that can't reach you are good news.
+    cls: /^Its .* can't reach you/.test(t) ? ''
+      : /^(Its |It wins the Clash|You collapse|Off-Balance, your|Your .* (swings wide|can't reach)|It sidesteps|No luck|It seizes)/.test(t) ? 'bad' : '',
   }));
 }
 

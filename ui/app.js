@@ -150,14 +150,15 @@ const act = {
     say(r.lines);
     afterExchange();
   },
-  // Retreat: one free hit as you go, then back to where you came from.
+  pend(choice) { ui.pending = choice; },
+  // Retreat (from Far): back to where you came from.
   retreat() {
     let r;
     const lucky = ui.armed && g.combat.current.fortune.open;   // armed star: a lucky Retreat
     try { r = retreat(g.character, g.combat, { lucky }); }
     catch (e) { say([e.message]); return; }
     g.character = r.character; g.combat = r.combat;
-    ui.armed = false; ui.page = 0; ui.dice = diceFrom(r.lines, g.character.luckyNumber);
+    ui.pending = null; ui.armed = false; ui.page = 0; ui.dice = diceFrom(r.lines, g.character.luckyNumber);
     ui.fx = { id: ++fxCount, events: r.events || [] };
     say(r.lines);
     afterExchange();
@@ -277,6 +278,7 @@ function toggleLucky() {
 function back() {
   if (ui.overlay) { ui.overlay = null; draw(); return; }
   if (!g) return;
+  if (g.screen === 'combat' && ui.pending) { ui.pending = null; draw(); return; }
   if (g.screen === 'creation') {
     const order = ['race', 'lucky', 'occupation', 'name'];
     const i = order.indexOf(g.creation.step);

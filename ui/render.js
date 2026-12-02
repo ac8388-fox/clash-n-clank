@@ -139,7 +139,7 @@ function nameLine(n) {
   const star = n.star ? `<button id="star" class="${n.star.armed ? 'armed' : ''}" data-tap="star" aria-label="Fortune opening">★</button>` : '';
   const range = n.range
     ? `<span class="rangeword">${esc(n.range)}</span><span class="range" aria-label="Range: ${esc(n.range)}">` +
-      ['Close', 'Approach', 'Ranged'].map(r => `<span class="${r === n.range ? 'on' : ''}"></span>`).join('') + '</span>'
+      ['Close', 'Approach', 'Far'].map(r => `<span class="${r === n.range ? 'on' : ''}"></span>`).join('') + '</span>'
     : `<span>${esc(n.right || '')}</span>`;
   const foe = n.foe !== undefined ? `<div class="foebar" aria-label="Enemy stamina"><i data-meter="foe" data-to="${Math.round(100 * n.foe)}"></i></div>` : '';
   const breaker = n.breaker ? `<div class="breakertag${n.breaker.ready ? ' ready' : ''}">${esc(n.breaker.text)}</div>` : '';
