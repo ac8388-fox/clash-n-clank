@@ -68,8 +68,12 @@ export function possibleMoves(combat) {
 // Best guess for a Clash direction from what can be seen.
 function guessClash(moves) {
   const score = {};
-  for (const { v, p } of moves) score[v.clash || v.target] = (score[v.clash || v.target] || 0) + p;
-  return Object.entries(score).sort((a, b) => b[1] - a[1])[0][0];
+  for (const { v, p } of moves) {
+    const d = v.clash || v.target;
+    if (d) score[d] = (score[d] || 0) + p;       // a Block or holding back has no Clash direction
+  }
+  const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : TARGETS[0];
 }
 
 // Every choice a player could press right now. Attacks carry their own
