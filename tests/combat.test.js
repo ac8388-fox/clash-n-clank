@@ -33,10 +33,13 @@ function usualClashes(fn) {
 }
 // The block-breaker is switched off in most tests, so patterns run exactly; its
 // own tests switch it on.
+// Distance tactics (keep away, spring back) are switched off with it.
 function noBreakers(fn) {
-  const saved = Object.values(ENEMIES).map(e => e.breaker && e.breaker.chance);
-  Object.values(ENEMIES).forEach(e => { if (e.breaker) e.breaker.chance = { base: 0, afterBlock: 0, afterTwoBlocks: 0 }; });
-  try { return fn(); } finally { Object.values(ENEMIES).forEach((e, i) => { if (e.breaker) e.breaker.chance = saved[i]; }); }
+  const saved = Object.values(ENEMIES).map(e => [e.breaker && e.breaker.chance, e.keepAway, e.springBack]);
+  Object.values(ENEMIES).forEach(e => { if (e.breaker) e.breaker.chance = { base: 0, afterBlock: 0, afterTwoBlocks: 0 }; e.keepAway = 0; e.springBack = 0; });
+  try { return fn(); } finally {
+    Object.values(ENEMIES).forEach((e, i) => { if (e.breaker) e.breaker.chance = saved[i][0]; e.keepAway = saved[i][1]; e.springBack = saved[i][2]; });
+  }
 }
 const test = (name, fn) => baseTest(name, () => noChanceMisses(() => usualClashes(() => noBreakers(fn))));
 const missTest = baseTest;
@@ -941,26 +944,32 @@ test('Same seed and same choices replay the same fight, feints included', () => 
 });
 
 // --- Balance (slow: run on a computer with node tests/run-node.js) ---------------------------
-// Targets (Build Spec → Enemies), for a Human Fighter: a new player who doesn't
-// know the patterns wins 80%+ when prepared (full stamina) and 60–70% when they
-// walk in hurt from a trial, so deaths mostly come from not preparing; paying
-// attention still pays (the attentive player does better, random buttons
-// worse); fights last about 10–20 exchanges. 150 fights per start here, with
-// room for that noise; the full check is node tests/balance.js.
+// Targets (Build Spec → Enemies), for a Human Fighter, prepared (full stamina)
+// and walking in hurt (after a typical trial): an attentive player (only what
+// is on screen, best choice about 75% of the time) wins 75–85%, about 1 win in
+// 4 a scrape, flawless under 1 in 20; a new player wins 35–55%; random buttons
+// win 10–25%; fights last 10–20 exchanges. 150 fights per start here, so the
+// limits leave room for noise; the full check is node tests/balance.js.
 
 for (const enemyId of ['werewolf', 'barrowKnight']) {
-  slowTest(`Balance (${enemyId}): a prepared new player usually wins; an unprepared one often loses`, () => {
+  slowTest(`Balance (${enemyId}): attentive players usually win, new players sometimes, random buttons now and then`, () => {
     const N = 150;
-    const m = (who, start) => measure(enemyId, who, start, N);
-    const newFull = m('new', 'full'), newHurt = m('new', 'after trial');
-    const att = m('attentive', 'full'), rnd = m('random', 'full');
+    const avg = (who) => {
+      const a = measure(enemyId, who, 'full', N), b = measure(enemyId, who, 'after trial', N);
+      const m = {};
+      for (const k of Object.keys(a)) m[k] = (a[k] + b[k]) / 2;
+      return m;
+    };
+    const A = avg('attentive'), Nw = avg('new'), R = avg('random');
     const p = (x) => (100 * x).toFixed(0) + '%';
-    ok(newFull.winRate >= 0.72, `prepared new player wins ${p(newFull.winRate)} (aim 80%+)`);
-    ok(newHurt.winRate >= 0.5 && newHurt.winRate <= 0.82, `unprepared new player wins ${p(newHurt.winRate)} (aim 60–70%)`);
-    ok(newHurt.winRate < newFull.winRate, 'preparing pays');
-    ok(att.winRate >= newFull.winRate && rnd.winRate < newFull.winRate - 0.1, `paying attention pays: attentive ${p(att.winRate)}, new ${p(newFull.winRate)}, random ${p(rnd.winRate)}`);
-    ok(newFull.avgLen <= 22 && att.avgLen >= 7, `fights last ${att.avgLen.toFixed(1)} (attentive) / ${newFull.avgLen.toFixed(1)} (new) exchanges`);
-    ok(att.chanceMissRate >= 0.02 && att.chanceMissRate <= 0.1, `chance misses ${p(att.chanceMissRate)} of attacks`);
+    ok(A.winRate >= 0.72 && A.winRate <= 0.9, `attentive wins ${p(A.winRate)} (aim 75–85%)`);
+    ok(A.flawless < 0.12, `attentive flawless ${p(A.flawless)} of wins (aim under 5%)`);
+    ok(A.scrape >= 0.1, `attentive scrapes ${p(A.scrape)} of wins (aim about 25%)`);
+    ok(Nw.winRate >= 0.25 && Nw.winRate <= 0.6, `new player wins ${p(Nw.winRate)} (aim 35–55%)`);
+    ok(R.winRate >= 0.06 && R.winRate <= 0.3, `random buttons win ${p(R.winRate)} (aim 10–25%)`);
+    ok(A.winRate > Nw.winRate + 0.2 && Nw.winRate > R.winRate + 0.05, 'paying attention pays');
+    ok(A.avgLen >= 8 && Nw.avgLen <= 23 && R.avgLen <= 22, `fights last ${A.avgLen.toFixed(1)} / ${Nw.avgLen.toFixed(1)} / ${R.avgLen.toFixed(1)} exchanges`);
+    ok(A.chanceMissRate >= 0.02 && A.chanceMissRate <= 0.1, `chance misses ${p(A.chanceMissRate)} of attacks`);
   });
 }
 
@@ -1311,4 +1320,37 @@ test('Retreat: an enemy marked noRetreat can’t be Retreated from (for bosses; 
     eq(C.availableActions(s.c, s.cb).page1[4].enabled, false);
     throws(() => C.retreat(s.c, s.cb));
   } finally { delete ENEMIES.werewolf.noRetreat; }
+});
+
+// --- Enemy distance tactics -------------------------------------------------------------------
+
+test('Keep away: inside its long weapon, the knight steps back to Approach as it strikes, out of your dagger’s reach', () => {
+  const saved = ENEMIES.barrowKnight.keepAway; ENEMIES.barrowKnight.keepAway = 1;
+  try {
+    const s = holdDagger(fight('barrowKnight')); s.cb.distance = 'Close';
+    const cb = C.beginExchange(s.c, { ...s.cb, exchange: s.cb.exchange - 1 });
+    eq(cb.current.stepId, 'keepaway');
+    cb.current.fortune.open = false;
+    const r = C.submitAction(s.c, cb, { action: 'attack', attackId: 'stab' });
+    eq(r.combat.distance, 'Approach');
+    ok(r.lines.some(l => l.includes('steps back to Approach')), r.lines.join(' | '));
+    eq(r.combat.enemy.stamina, cb.enemy.stamina, 'your stab can’t reach it now');
+  } finally { ENEMIES.barrowKnight.keepAway = saved; }
+});
+test('Spring back: at Close with Pounce ready, the werewolf may leap back so it can pounce in next', () => {
+  const saved = ENEMIES.werewolf.springBack; ENEMIES.werewolf.springBack = 1;
+  try {
+    const s = fight();
+    const cb = C.beginExchange(s.c, { ...s.cb, exchange: s.cb.exchange - 1 });
+    eq(cb.current.stepId, 'spring');
+    cb.current.fortune.open = false;
+    const r = C.submitAction(s.c, cb, { action: 'pray' });
+    eq(r.combat.distance, 'Approach');
+    eq(C.chaseOptions(ENEMIES.werewolf, r.combat)[0].step.variants[0].name, 'Pounce', 'next, it can pounce back in');
+  } finally { ENEMIES.werewolf.springBack = saved; }
+});
+test('Holding back, an enemy is on guard: it Blocks, so keeping your distance gives no free hits', () => {
+  const s = fight(); s.cb.distance = 'Approach';
+  const hold = C.chaseOptions(ENEMIES.werewolf, s.cb).find(o => o.step.id === 'hold').step.variants[0];
+  eq([hold.action, hold.hold], ['block', true]);
 });

@@ -32,8 +32,13 @@
 //   when ready – normally, after one Block, after two Blocks running.
 //
 // chase: when the player is out of its reach, how often it closes one step and
-//   strikes; otherwise it holds back that exchange. breaker.leaps: its
-//   block-breaker can be that closing strike (the werewolf's Pounce).
+//   strikes (its fastest weapon, aimed anywhere); otherwise it holds back that
+//   exchange, on guard (a Block). breaker.leaps: its block-breaker can be that
+//   closing strike (the werewolf's Pounce).
+// keepAway: when the player is closer than its own range (inside its long
+//   weapon), how often it steps back to its range as it strikes.
+// springBack: at Close with its leaping block-breaker ready, how often it leaps
+//   back a step so it can pounce in next.
 // noRetreat: true marks a fight the player can't Retreat from (for future
 //   bosses; neither slice enemy has it).
 //
@@ -55,8 +60,8 @@ export const ENEMIES = {
     range: 'Close',
     line: 'Grrrhh…',
     attrs: { STR: 7, AGI: 5, WIS: 2, FAI: 2 },
-    damageBonus: 0,
-    feintChance: 0.05,
+    damageBonus: 1,
+    feintChance: 0.45,
     luck: 6,
     clashHabit: 0.9,
     neutralCaptions: [
@@ -70,6 +75,7 @@ export const ENEMIES = {
     guardChance: 0.5,
     weapons: ['claws', 'bite'],
     chase: 0.65,                 // out of its reach, how often it closes in (it's fast)
+    springBack: 0.15,            // at Close with Pounce ready: how often it leaps back to pounce in next
     breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3, leaps: true,
                chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },
     armor: { head: null, body: null, legs: null },
@@ -115,8 +121,8 @@ export const ENEMIES = {
     art: 'barrow-knight',
     range: 'Approach',
     line: 'Turn back.',
-    attrs: { STR: 5, AGI: 2, WIS: 2, FAI: 2 },
-    damageBonus: 1,
+    attrs: { STR: 5, AGI: 4, WIS: 2, FAI: 3 },
+    damageBonus: 2,
     feintChance: 0.25,
     luck: 6,
     clashHabit: 0.7,
@@ -130,7 +136,8 @@ export const ENEMIES = {
     flinchChance: 0.1,
     guardChance: 0.2,
     weapons: ['greatsword', 'shield'],
-    chase: 0.4,                  // out of its reach, how often it closes in (slow in heavy armor)
+    chase: 0.6,                  // out of its reach, how often it closes in
+    keepAway: 0.6,               // closer than Approach (inside its long weapon): how often it steps back as it strikes
     breaker: { id: 'shieldBash', name: 'Shield Bash', weapon: 'shield', target: 'left', bonus: 1, cooldown: 3,
                chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },
     armor: { head: 'Medium', body: 'Light', legs: 'Light' },

@@ -130,7 +130,7 @@ All content is data, and the engine never hard-codes a race, enemy, or event. At
 { id, name, art, attrs: { STR, AGI, WIS, FAI }, weapons: [...], armor,
   resist: { STR: 0.5 }, weak: { FAI: 2 },   // damage multipliers
   damageBonus: 1,                           // added to every hit it lands
-  feintChance: 0.05,                        // how often it feints instead of its main move
+  feintChance: 0.45,                        // how often it feints instead of its main move
   hardHit: 3, flinchChance: 0.1,            // flinch (Block) after a hit this hard
   guardChance: 0.5,                         // Block when the player keeps striking one spot
   breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3,
@@ -189,7 +189,9 @@ These are the formulas and starting numbers to code. Everything is deterministic
 | Attacks | Every attack and ability has its own target; only Block asks where. Each player weapon has four attacks, one per spot (see Starting gear), each with its own speed and damage; weapons differ by speed and damage, not by which spots they reach. An attack uses the weapon's attribute. Out of reach (the dagger against the knight at Approach), a weapon's attacks show “can't reach” and can't be chosen; Plan B stays usable, so the player can switch back. Fighter abilities: Plan B (and Follow-up, Contingency, Exhauster) use the main attack of the weapon in hand (Sword → Right, Dagger → Left); Crusher (and Punisher, Devastater) comes down on the Head; Disrupt and Despoil hit the Right (the weapon hand); Bash hits the Legs and breaks a Block anywhere; Feint and Deceiver keep their own two-direction choice; Retaliate, Riposte, Press, Intimidate, and Against All Odds have no target of their own |
 | Distance | Fights happen at one of three distances: Close, Approach, Far. A fight starts at the enemy's own range (werewolf Close, knight Approach). A weapon reaches its own reach and nearer: dagger, claws, and bite only at Close; sword, greatsword, and shield at Close or Approach; nothing in the slice reaches Far. An attack out of reach can't be chosen (“can't reach”), and an enemy attack out of reach misses. A heavy weapon (the greatsword) is awkward at Close: Disadvantage. The name tag's three boxes show the current distance |
 | Shift range | The right button on the last carousel page. Holding it offers the moves from here: **Close in** (one step nearer; at Far it says Approach) and **Back off** (one step farther); at Far, **Retreat** replaces Back off. A move takes the player's turn (Fair, uses AGI) and happens first, so the enemy's attack that exchange must reach the new distance. **Lucky Back off:** when a Fortune opening shows and the enemy's attack would still reach after the move, an armed Back off rolls the lucky dice: any lucky number and the player slips back unhurt; none and it is a normal move (no extra penalty). Moving draws no counter. Swipe down cancels |
-| Chase | When the player is out of its reach, the enemy chases instead of its pattern step: with its chase chance (werewolf 65%, knight 40%: slow in heavy armor) it closes one step and strikes in the same move (its next attack in the pattern; the werewolf's Pounce, when ready, doubles as the leap); otherwise it holds back for the exchange. Its pattern then resumes where it was |
+| Chase | When the player is out of its reach, the enemy chases instead of its pattern step: with its chase chance (werewolf 65%, knight 60%) it closes one step and strikes in the same move, with its fastest weapon aimed at any spot (the werewolf's Pounce, when ready, doubles as the leap); otherwise it holds back for the exchange, on guard (a Block, so keeping your distance gives no free hits). Its pattern then resumes where it was |
+| Keep away | The knight has the longer weapon and knows it: when the player is closer than its own range (stepped inside to Close), 60% of the time it steps back to Approach as it strikes. The step happens first, so a dagger can't reach it that exchange |
+| Spring back | The werewolf uses distance too: at Close with Pounce ready, 15% of the time it leaps back to Approach, crouching, so it can Pounce back in next |
 | Retreat | Only from Far (back off to get there; the chase makes that a race). It is free, unless the enemy has an attack that reaches Far: then that attack lands as a free hit (Block doesn't apply, it can't miss) unless a lucky attempt succeeds. The player goes back to the place they came from; the journey takes time like any journey (two parts of the day the long way round). Combat fatigue applies. It isn't a defeat (unless a free hit empties every pool). The enemy stays wounded (`world.wounded`) if the player comes back, until they Sleep; Sleeping lets it recover too (a Rest doesn't). An enemy marked `noRetreat: true` (for future bosses; neither slice enemy is) can't be Retreated from |
 | Predictable | Repeating the same action at the same target two exchanges running (the same attack twice; Blocking is left out, its cost is the block-breaker): the enemy's next step is a counter, an attack with its fastest weapon and Advantage, aimed at random |
 | Trial check | A clean pass, at no cost, if the attribute's current stamina ≥ the requirement. The gap always uses current stamina, so resting first can shrink it |
@@ -282,7 +284,7 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 - None of the simulated players Retreat. They do Shift range: the attentive player weighs it like any other move, the new player steps in when its weapon can't reach, and random buttons sometimes press it.
 - For reference, an **expert** who knows every pattern and feint wins 100% against the werewolf and 91–97% against the knight (see Stalling below).
 
-**Difficulty targets:** fights are hard but fair: a death should come from a poor choice or poor preparation, not from a fight that can't be won. A **new player** who doesn't know the patterns wins **80% or more when prepared** (full stamina) and **60–70% when they walk in hurt** from a trial. Paying attention still pays: the attentive player wins more, random buttons less. Fights last about 10–20 exchanges. Preparation is what tips the balance, so it is made worth having (three draughts that each refill 30% of every bar) rather than the enemies being made weak; only the knight lost a little stamina. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
+**Difficulty targets** (measured with the realistic players at both starts, prepared and walking in hurt): the attentive player wins 75–85%, about 1 win in 4 a scrape (under 20% of total stamina left), flawless wins (under 10% lost) under 1 in 20; the new player wins 35–55%; random buttons win 10–25%; fights last 10–20 exchanges. Deaths should still come from poor choices or poor preparation: the three strong draughts stay, and the enemies use distance and hit harder instead. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
 
 **Simulated results** (1,200 fights each; `node tests/balance.js 1200`), prepared (full stamina) / walking in hurt (after a typical trial), with three distances and Shift range:
 
@@ -305,20 +307,21 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 2 / 2 / 2 |
-| Damage bonus | none | +1 to every hit |
-| Hits | Claws 2, Bite 3; Pounce 3 (unblockable) | Greatsword 5; Shield Bash 4 (unblockable) |
+| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 4 / 2 / 3 |
+| Damage bonus | +1 to every hit | +2 to every hit |
+| Hits | Claws 3, Bite 4; Pounce 4 (unblockable) | Greatsword 6; Shield Bash 5 (unblockable) |
 | Block-breaker | Pounce: claws → Legs, Swift, +1, 3-exchange cooldown | Shield Bash: shield → Left, Fair, +1, 3-exchange cooldown |
 | Block-breaker chance when ready | 5%; 30% after you Block; 70% after two Blocks running | same |
 | Clash habit (goes its pattern's Clash direction) | 90% | 70% |
-| Feint chance | 5% | 25% |
+| Feint chance | 45% | 25% |
 | Luck (for misses) | 6 | 6 |
-| WIS + FAI (for tells) | 2 + 2 = 4 | 2 + 2 = 4 |
+| WIS + FAI (for tells) | 2 + 2 = 4 | 2 + 3 = 5 |
 | Neutral captions | “The werewolf paces, watching you.” · “It circles, low and silent.” · “Its breath steams in the cold air.” · “It sways, claws flexing.” | “The knight stands still, blade ready.” · “Its visor gives nothing away.” · “Old armor creaks as it shifts its weight.” · “Dust drifts down around it.” |
 | Flinch (a Block) | 10% after a hit of 3 or more | 10% after a hit of 3 or more |
 | Guard (a Block) | 50% when you strike one spot in 2 of your last 3 turns | 20% when you strike one spot in 2 of your last 3 turns |
 | Range (where its fights start) | Close | Approach |
-| Chase (out of its reach, how often it closes in) | 65% (fast; Pounce doubles as its leap) | 40% (slow in heavy armor) |
+| Chase (out of its reach, how often it closes in) | 65% (Pounce doubles as its leap) | 60% |
+| Distance tactic | Spring back to Pounce: 15% (at Close, Pounce ready) | Keep away: 60% (steps back to Approach when you get inside) |
 | Weapons | Claws (Swift, Light, drains AGI): Low Rake → Legs, Left Swipe → Left, Right Swipe → Right, Pounce → Legs; Bite (Fair, Medium, drains STR): Bite → Head, Leg Bite → Legs; both natural: they Clash but never Clank | Greatsword (Drawn, Heavy, drains STR): Overhead → Head, Sweeping Cut → Right, Low Sweep → Legs; Shield (Fair, Light, drains STR): Shield Bash → Left; both hard: they can Clank |
 | Armor | None | Medium head, Light body and legs |
 | Weak / resist | — | Weak to FAI (×2) |
@@ -328,7 +331,7 @@ In simulated play the werewolf Blocks in about 1 exchange in 17, and the barrow 
 
 **Enemy patterns** (steps loop in order; a `when` jumps to that step)
 
-Every step has a **main** move and one or two **feints**. The enemy makes the main move unless it feints (5% of the time for the werewolf, 25% for the knight, split evenly between a step's feints). Nothing on screen gives the move away: a player relies on knowing the pattern, plus any tell a source gives (“It's avoiding your legs” at werewolf step 1 means the feint, Claws → Left). Moves marked **Block** stop every attack that exchange: Pray, use an Item, or Block yourself instead.
+Every step has a **main** move and one or two **feints**. The enemy makes the main move unless it feints (45% of the time for the werewolf, 25% for the knight, split evenly between a step's feints). Nothing on screen gives the move away: a player relies on knowing the pattern, plus any tell a source gives (“It's avoiding your legs” at werewolf step 1 means the feint, Claws → Left). Moves marked **Block** stop every attack that exchange: Pray, use an Item, or Block yourself instead.
 
 | Enemy | Step | Main move | Feints |
 | --- | --- | --- | --- |
@@ -437,7 +440,7 @@ Slice 1 is done when a new player can finish the loop on a phone without help, a
 - [ ] Overflow follows STR, AGI, WIS, FAI; defeat at all four pools empty
 - [ ] A Fortune opening appears, a lucky attempt rolls the right dice, and both outcomes apply
 - [ ] Attacks can miss: always when Off-Balance, out of reach, or against a target that shifted first; otherwise by a small chance from AGI stamina + Luck (about 1 in 15, never above 1 in 5; Enraged misses more); a successful lucky attempt never misses; misses show in the result line
-- [ ] Hard but fair: a new player who doesn't know the patterns wins 80%+ of fights when prepared and 60–70% when walking in hurt; an attentive player wins more, random buttons less; fights last about 10–20 exchanges; Clashes can be set up but aren't an easy win
+- [ ] Paying attention pays: an attentive player (only what is on screen, best choice about 75% of the time) wins about 75–85% of fights, about 1 win in 4 a scrape, flawless wins rarer than 1 in 20; a new player who doesn't know the patterns wins 35–55%; random buttons win 10–25%; fights last about 10–20 exchanges (at both starts, prepared and walking in hurt); Clashes can be set up but aren't an easy win
 - [ ] Combat fatigue, Rest, and Sleep update stamina and traits correctly
 - [ ] Menu, character sheet, and inventory open from their buttons
 - [ ] The Display setting switches between Text and Graphic versions

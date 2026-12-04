@@ -159,18 +159,21 @@ export const farther = (d) => DISTANCES[Math.min(DISTANCES.length - 1, DISTANCES
 // When the player is out of its reach, the enemy chases: with its chase
 // chance it closes one step and strikes in the same move (its next attack in
 // the pattern, or its block-breaker if that is ready and is a leap, like the
-// werewolf's Pounce); otherwise it holds back for the exchange.
+// werewolf's Pounce); otherwise it holds back for the exchange, on guard (a Block).
 export function chaseOptions(enemy, combat) {
   const chase = enemy.chase ?? 0.5;
   const b = enemy.breaker;
   const leap = b && b.leaps && (combat.enemy.breakerCooldown || 0) === 0 && enemyReachesAfterStep(enemy, combat.distance, b.weapon);
-  const strike = leap
-    ? { id: 'chase-' + b.id, name: b.name, action: 'attack', weapon: b.weapon, target: b.target, clash: b.target,
-        unblockable: true, bonus: b.bonus || 0, breaker: true, advance: true }
-    : { ...nextPatternAttack(enemy, combat), id: 'chase-lunge', advance: true };
+  // A lunge comes in with its fastest weapon, aimed anywhere (hard to read on the move).
+  const fast = enemy.weapons.map(getWeapon).sort((x, y) => SPEED_RANK[y.speed] - SPEED_RANK[x.speed])[0];
+  const strikes = leap
+    ? [{ id: 'chase-' + b.id, name: b.name, action: 'attack', weapon: b.weapon, target: b.target, clash: b.target,
+         unblockable: true, bonus: b.bonus || 0, breaker: true, advance: true }]
+    : TARGETS.map(t => ({ id: 'chase-lunge-' + t, action: 'attack', weapon: fast.id, target: t, clash: t, advance: true }));
   return [
-    { step: { id: 'chase', when: 'chase', variants: [strike] }, p: chase },
-    { step: { id: 'hold', when: 'chase', variants: [{ id: 'hold', action: 'hold' }] }, p: 1 - chase },
+    { step: { id: 'chase', when: 'chase', evenOdds: true, variants: strikes }, p: chase },
+    // Holding back, it guards: a Block, so a player keeping their distance gets no free hits.
+    { step: { id: 'hold', when: 'chase', variants: [{ id: 'hold', action: 'block', target: 'head', hold: true }] }, p: 1 - chase },
   ].filter(o => o.p > 0);
 }
 function enemyReachesAfterStep(enemy, distance, weaponId) {
@@ -233,6 +236,20 @@ export function stepOptions(combat) {
   // The block-breaker, when it is ready (more likely after the player Blocks).
   const bp = breakerChance(enemy, combat);
   if (bp > 0) options = [{ step: breakerStep(enemy), p: bp }, ...options.map(o => ({ step: o.step, p: o.p * (1 - bp) }))];
+
+  // Distance tactics. Keep away: closer than its own range (the player has
+  // stepped inside its long weapon), it steps back to its range as it strikes.
+  // Spring back: at Close with its leaping block-breaker ready, it leaps back
+  // so it can pounce in next.
+  const d = combat.distance || enemy.range;
+  const tactic = (step, p) => { if (p > 0) options = [{ step, p }, ...options.map(o => ({ step: o.step, p: o.p * (1 - p) }))]; };
+  if (enemy.keepAway && DISTANCES.indexOf(d) < DISTANCES.indexOf(enemy.range)) {
+    tactic({ id: 'keepaway', when: 'keepaway', variants: [{ ...nextPatternAttack(enemy, combat), id: 'keepaway', backstep: true }] }, enemy.keepAway);
+  }
+  const b = enemy.breaker;
+  if (enemy.springBack && b && b.leaps && d === 'Close' && (E.breakerCooldown || 0) === 0) {
+    tactic({ id: 'spring', when: 'spring', variants: [{ id: 'spring', action: 'backoff' }] }, enemy.springBack);
+  }
   return options.filter(o => o.p > 0);
 }
 
@@ -436,6 +453,7 @@ export function moveTell(level, move, rng) {
     const text = move.action === 'attack' ? `It's going for ${YOUR_PART[move.target]}.`
       : move.action === 'block' ? 'It will block instead of striking.'
       : move.action === 'hold' ? 'It will hold back this time.'
+      : move.action === 'backoff' ? 'It is about to spring back.'
       : "It's about to throw back its head and howl.";
     return { level: 3, ruledOut: TARGETS.filter(t => t !== hit), attacking: move.action === 'attack',
              exact: { action: move.action, target: move.target || null }, text };
@@ -780,7 +798,13 @@ export function submitAction(characterIn, combatIn, choice) {
     events.push({ type: 'move', who: 'player', distance: distanceAfter });
     if (lucky && lucky.success) { slipped = true; lines.push('You slip back before it can strike.'); }
   }
-  if (mv.action === 'hold') lines.push('It holds back, watching you.');
+  if (mv.hold) lines.push('It holds back, on guard.');
+  // Its own step back (keep away, or spring back to pounce) happens first too.
+  if ((mv.backstep && DISTANCES.indexOf(cb.distance || enemy.range) < DISTANCES.indexOf(enemy.range)) || mv.action === 'backoff') {
+    cb.distance = farther(cb.distance || enemy.range);
+    lines.push(mv.action === 'backoff' ? `It springs back to ${cb.distance} range, crouching low.` : `It steps back to ${cb.distance} range, out of your reach.`);
+    events.push({ type: 'move', who: 'enemy', distance: cb.distance });
+  }
   const actors = [];
   if (action !== 'block' && action !== 'move') actors.push({ side: 'player', speed: pSpeed });
   if ((mv.action === 'attack' && !slipped) || mv.action === 'enrage') actors.push({ side: 'enemy', speed: eSpeed });

@@ -2,11 +2,12 @@
 // Run on a computer: node tests/balance.js [fights per enemy, default 1200] [--expert] [--quick]
 //
 // Targets (Build Spec → Enemies), for a Human Fighter (Plan B and Crusher,
-// three herbal draughts):
-//   new player (doesn't know the patterns): wins 80%+ when prepared (full
-//     stamina) and 60–70% after a typical trial (walking in hurt);
-//   attentive player (only what is on screen, best choice ~75%): wins more;
-//   random buttons: win less; fights last about 10–20 exchanges.
+// three herbal draughts), prepared (full stamina) and walking in hurt (after a
+// typical trial):
+//   attentive player (only what is on screen, best choice ~75%): wins 75–85%,
+//     about 1 win in 4 a scrape, flawless under 1 in 20;
+//   new player (doesn't know the patterns): wins 35–55%;
+//   random buttons: wins 10–25%; fights last about 10–20 exchanges.
 
 import { simulateFight, learnedPolicy, learnedClash, randomPolicy, randomClash, practiceFighter, createRng,
          attentivePlayer, newPlayer, randomPlayer, expertPlayer, afterTrial } from './sim.js';
