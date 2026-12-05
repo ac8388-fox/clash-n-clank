@@ -15,7 +15,9 @@ export const SAVE_VERSION = 1;
 // Level 1 Base abilities, Plan B and Crusher (Class Abilities → Class system
 // rules). Starting stamina equals each attribute's total.
 export const STARTING_ABILITIES = ['planB', 'crusher'];
-export function createCharacter({ name, raceId, luckyNumber, occupationId }) {
+// luckAttr (optional): the attribute the lucky number favors, when the class
+// lets the player choose it (Explorer); otherwise it follows the number.
+export function createCharacter({ name, raceId, luckyNumber, occupationId, luckAttr = null }) {
   if (!(luckyNumber >= 1 && luckyNumber <= 4)) throw new Error('Lucky number must be 1 to 4');
   const race = getRace(raceId);
   const cls = classAttrsAt('fighter', 1);
@@ -24,6 +26,7 @@ export function createCharacter({ name, raceId, luckyNumber, occupationId }) {
     name,
     raceId,
     luckyNumber,
+    luckAttr: ['STR', 'AGI', 'WIS', 'FAI'].includes(luckAttr) ? luckAttr : null,
     attrs: {},
     classId: 'fighter',
     classLevel: 1,

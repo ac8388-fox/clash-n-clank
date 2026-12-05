@@ -890,9 +890,9 @@ test('Fortune opening: shown with a hint, at the rate the seed decides (13% at L
   }
   ok(open > 200 && open < 330, `about 13% (got ${open} of 2000)`);
 });
-test('Lucky attempt: rolls the right dice (Luck 8 → one d20)', () => {
-  const { r } = findLucky(false);
-  ok(/\(d20: \d+\)/.test(r.lines[0]), r.lines[0]);
+test('Lucky attempt: rolls the right dice (Luck 8 → one d20; a Strength attack with lucky number 2 adds a d12)', () => {
+  const { r } = findLucky(false);                          // a sword attack (Strength): number 2 favors it
+  ok(/\(d20: \d+, d12: \d+\)/.test(r.lines[0]), r.lines[0]);
 });
 test('Lucky attempt success: the hit is multiplied (×2 for one lucky number)', () => {
   const { c, cb, r } = findLucky(true);
@@ -1353,4 +1353,53 @@ test('Holding back, an enemy is on guard: it Blocks, so keeping your distance gi
   const s = fight(); s.cb.distance = 'Approach';
   const hold = C.chaseOptions(ENEMIES.werewolf, s.cb).find(o => o.step.id === 'hold').step.variants[0];
   eq([hold.action, hold.hold], ['block', true]);
+});
+
+// --- The lucky number's favored attribute ------------------------------------------------------
+
+test('Lucky numbers favor an attribute: 1 Faith, 2 Strength, 3 Wisdom, 4 Agility (or the Explorer’s own pick)', () => {
+  eq([1, 2, 3, 4].map(n => R.favoredAttr({ luckyNumber: n })), ['FAI', 'STR', 'WIS', 'AGI']);
+  const explorer = S.createCharacter({ name: 'E', raceId: 'human', luckyNumber: 1, occupationId: 'miner', luckAttr: 'WIS' });
+  eq(R.favoredAttr(explorer), 'WIS', 'an Explorer picks which attribute its number favors');
+  eq(R.favorDice(practiceFighter(), 'STR'), 1); eq(R.favorDice(practiceFighter(), 'AGI'), 0);
+});
+test('The favored attribute adds one lucky die, never past the 7-die maximum', () => {
+  const rng = { next: () => 0.5 };
+  eq(R.rollLuckyDice(8, rng).length, 1); eq(R.rollLuckyDice(8, rng, 1).length, 2);
+  eq(R.rollLuckyDice(25, rng, 1).map(d => d.sides), [20, 12, 10, 8]);
+  eq(R.rollLuckyDice(60, rng, 1).length, 7, 'already 7: no more');
+});
+function luckyFight(luckyNumber, choice, want, enemyId = 'werewolf') {
+  for (let seed = 1; seed < 20000; seed++) {
+    const c = S.createCharacter({ name: 'L', raceId: 'human', luckyNumber, occupationId: 'knight' });
+    const cb = C.startCombat(c, enemyId, { seed });
+    if (!cb.current.fortune.open || C.moveFor(cb).action !== 'attack') continue;
+    const r = C.submitAction(c, cb, { ...choice, lucky: true });
+    if (!r.lines[0].startsWith('Lucky!') && !r.lines[0].startsWith('No luck.')) continue;
+    if (want === undefined || r.lines[0].startsWith('Lucky!') === want) return { c, cb, r };
+  }
+  throw new Error('no seed');
+}
+test('Favored actions roll one more die: Pray with 1, a dagger or Back off with 4; others don’t', () => {
+  ok(/d20: \d+, d12/.test(luckyFight(1, { action: 'pray' }).r.lines[0]), 'Faith: Pray');
+  ok(!/d12/.test(luckyFight(2, { action: 'pray' }).r.lines[0]), 'Strength number: Pray gets no extra');
+  // Back off is an Agility action: with 4, from Close against the knight (its greatsword still reaches Approach).
+  for (let seed = 1; seed < 20000; seed++) {
+    const c = S.createCharacter({ name: 'L', raceId: 'human', luckyNumber: 4, occupationId: 'knight' });
+    const cb = C.startCombat(c, 'barrowKnight', { seed });
+    if (!cb.current.fortune.open || C.moveFor(cb).weapon !== 'greatsword') continue;
+    cb.distance = 'Close';
+    const r = C.submitAction(c, cb, { action: 'move', dir: 'out', lucky: true });
+    ok(/d20: \d+, d12/.test(r.lines[0]), 'Agility: Back off: ' + r.lines[0]);
+    return;
+  }
+  throw new Error('no seed');
+});
+test('Block can be a lucky attempt only with lucky number 3 (Wisdom); a lucky Block that stops an attack also hits back', () => {
+  const two = luckyFight(2, { action: 'attack', attackId: 'slash' });            // just to find seeds; Block with 2:
+  const r2 = C.submitAction(two.c, two.cb, { action: 'block', lucky: true });
+  ok(!r2.lines.some(l => l.startsWith('Lucky!') || l.startsWith('No luck.')), 'no dice for Block with number 2');
+  const { cb, r } = luckyFight(3, { action: 'block' }, true);
+  ok(r.lines.some(l => l.startsWith('Lucky Block! You strike back')), r.lines.join(' | '));
+  ok(Object.values(r.combat.enemy.stamina).reduce((a, b) => a + b, 0) < Object.values(cb.enemy.stamina).reduce((a, b) => a + b, 0), 'it hurts');
 });

@@ -23,7 +23,7 @@ import { createRng, newSeed, pickDistinct } from '../engine/random.js';
 import { newRun, go, arrival, campRest, campSleep, beginFight, endFight } from '../engine/world.js';
 import { attemptTrial, beginTrial } from '../engine/trial.js';
 import { submitAction, submitClash, retreat } from '../engine/combat.js';
-import { ATTRS } from '../engine/rules.js';
+import { ATTRS, favoredAttr } from '../engine/rules.js';
 
 const GAME_KEY = 'clash-n-clank.game';
 const GAME_VERSION = 1;
@@ -139,7 +139,8 @@ const act = {
     arrive(arrival(g.world), rested);
   },
   fight(choice) {
-    const lucky = ui.armed && g.combat.current.fortune.open && choice.action !== 'block';
+    // Block can be lucky only when the lucky number favors Wisdom (3).
+    const lucky = ui.armed && g.combat.current.fortune.open && (choice.action !== 'block' || favoredAttr(g.character) === 'WIS');
     let r;
     try { r = submitAction(g.character, g.combat, { ...choice, lucky }); }
     catch (e) { say([e.message]); ui.pending = null; return; }

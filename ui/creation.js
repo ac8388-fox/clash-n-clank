@@ -10,7 +10,7 @@ import { getRace } from '../data/races.js';
 import { OCCUPATIONS } from '../data/occupations.js';
 import { ABILITIES } from '../data/abilities.js';
 import { unlockedBy } from '../data/specializations.js';
-import { calcLuck, luckyDice, ATTRS } from '../engine/rules.js';
+import { calcLuck, luckyDice, ATTRS, LUCKY_ATTR } from '../engine/rules.js';
 import { esc } from './render.js';
 import { holdWords } from './settings.js';
 import { ATTR_WORD } from './common.js';
@@ -49,11 +49,19 @@ function raceDetails(id) {
     <p class="note">As a Fighter you add +2 Strength.</p>`;
 }
 
+// "Lucky number 2 — Strength: lucky Strength actions and trials roll one more die."
+export function luckyLine(n) {
+  const word = ATTR_WORD[LUCKY_ATTR[n]];
+  return `Lucky number ${n} — ${word}: lucky ${word} actions and trials roll one more die` +
+    (LUCKY_ATTR[n] === 'WIS' ? ', and Block can be a lucky attempt (a lucky Block also hits back).' : '.');
+}
 function luckyDetails(n, raceId) {
   const r = getRace(raceId), luck = calcLuck({ attrs: r.attrs, raceId });
+  const strong = r.attrs[LUCKY_ATTR[n]] >= 9 ? ` It suits a ${esc(r.name)}: ${esc(ATTR_WORD[LUCKY_ATTR[n]])} is one of your strengths.` : '';
   return `<h3>Lucky number ${n}</h3>
+    <p><b>${esc(luckyLine(n))}</b></p>
     <p>When Fortune opens a door, you roll lucky dice: any die that lands on ${n} is a critical (×2, ×3 with two), and no ${n} means the attempt fails.</p>
-    <p class="note">Your dice as a ${esc(r.name)}: ${diceText(luck)}. Every number is equally likely; pick the one you like.</p>`;
+    <p class="note">Your dice as a ${esc(r.name)}: ${diceText(luck)}, one more on ${esc(ATTR_WORD[LUCKY_ATTR[n]])} actions (never more than 7).${strong}</p>`;
 }
 
 function occupationDetails(id) {
@@ -84,7 +92,7 @@ export function creationView(ctx) {
     v.center = { text: 'Who are you?' };
   } else if (cr.step === 'lucky') {
     v.name = { text: 'A lucky number', kind: 'place', right: `step ${stepNo} of 4` };
-    DIRS.forEach((d, i) => pickable(d, { label: String(i + 1), run: () => act.pick('luckyNumber', i + 1) }, luckyDetails(i + 1, cr.raceId)));
+    DIRS.forEach((d, i) => pickable(d, { label: String(i + 1), sub: ATTR_WORD[LUCKY_ATTR[i + 1]], run: () => act.pick('luckyNumber', i + 1) }, luckyDetails(i + 1, cr.raceId)));
     v.center = { text: 'Pick 1 to 4' };
   } else if (cr.step === 'occupation') {
     v.name = { text: 'Your trade', kind: 'place', right: `step ${stepNo} of 4` };

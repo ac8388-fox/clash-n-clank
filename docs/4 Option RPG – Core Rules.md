@@ -68,7 +68,7 @@ Abilities and combat never roll. Luck adds an optional gamble: when a Fortune op
 
 - **Fortune openings:** a glowing star and a hint in the scene ("He slips on the wet stone"). They appear more often with higher Luck. The Explorer always has one.
 - **Gambling:** tap the glowing Fortune star to arm it, then hold the action for half a second (on desktop, click the star or press L, then hold). Without an opening there is no star to arm.
-- **Lucky number:** chosen at character creation, 1 to 4 (Explorer: 1 or 2).
+- **Lucky number:** chosen at character creation, 1 to 4 (Explorer: 1 or 2). Each number favors one attribute: **1 Faith, 2 Strength, 3 Wisdom, 4 Agility**. A lucky attempt with any action that uses that attribute rolls one extra lucky die (never past the 7-die maximum): Pray, attacks, abilities, Back off, Retreat, and trial options alike, including future ones. Number 3 also lets Block be a lucky attempt: a lucky Block that stops an attack also hits back. An Explorer, whose number is only 1 or 2, picks which attribute its number favors at creation.
 - **Dice:** 1, plus 1 per 10 Luck, to a maximum of 7. Each added die is smaller.
 
 | Dice | Most classes | Explorer |

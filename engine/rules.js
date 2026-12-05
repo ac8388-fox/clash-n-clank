@@ -99,8 +99,24 @@ export function luckyDice(luck) {
   return DICE_ORDER.slice(0, luckyDiceCount(luck));
 }
 
-export function rollLuckyDice(luck, rng) {
-  return luckyDice(luck).map(sides => ({ sides, value: rollDie(rng, sides) }));
+// extra: dice added on top (the lucky number's favored attribute adds one);
+// never past the 7-die maximum.
+export function rollLuckyDice(luck, rng, extra = 0) {
+  const n = Math.min(MAX_LUCKY_DICE, luckyDiceCount(luck) + Math.max(0, extra));
+  return DICE_ORDER.slice(0, n).map(sides => ({ sides, value: rollDie(rng, sides) }));
+}
+
+// The lucky number favors one attribute: 1 Faith, 2 Strength, 3 Wisdom,
+// 4 Agility. Lucky attempts with any action that uses it (Pray, attacks,
+// abilities, Back off, Retreat, trial options) roll one extra die. A character
+// may choose the attribute instead (character.luckAttr: an Explorer, whose
+// lucky number is only 1 or 2, picks which attribute it favors at creation).
+export const LUCKY_ATTR = { 1: 'FAI', 2: 'STR', 3: 'WIS', 4: 'AGI' };
+export function favoredAttr(character) {
+  return character.luckAttr || LUCKY_ATTR[character.luckyNumber] || null;
+}
+export function favorDice(character, attr) {
+  return attr && attr === favoredAttr(character) ? 1 : 0;
 }
 
 // The result of a lucky attempt.

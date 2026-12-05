@@ -24,6 +24,7 @@ import { getEvent } from '../data/events.js';
 import { getAbility } from '../data/abilities.js';
 import { TRAITS } from '../data/traits.js';
 import { availableActions, breakerStatus, nearer, farther } from '../engine/combat.js';
+import { favoredAttr } from '../engine/rules.js';
 import { ATTRS } from '../engine/rules.js';
 import { statsFor, resultLines, HOLD_HELP } from './common.js';
 
@@ -164,7 +165,8 @@ export function combatView(ctx) {
     const [pray, , block, item] = acts.page1;
     v.diamond = {
       up: { label: 'Pray', sub: 'Faith', icon: 'FAI', enabled: pray.enabled, run: () => act.fight({ action: 'pray' }) },
-      down: { label: 'Block', sub: 'every side · Wisdom', icon: 'block', enabled: block.enabled, run: () => act.fight({ action: 'block' }) },
+      down: { label: 'Block', icon: 'block', enabled: block.enabled, run: () => act.fight({ action: 'block' }),
+              sub: ui.armed && fortune.open && favoredAttr(c) === 'WIS' ? 'lucky: hits back' : 'every side · Wisdom' },
       left: { label: 'Item', sub: item.enabled ? `Draught ×${item.detail.split('×')[1]}` : 'none left', icon: 'item', enabled: item.enabled, run: () => act.fight({ action: 'item' }) },
       // Shift range: close in or back off a step; at Far, Retreat.
       right: { label: 'Shift range', sub: `now ${acts.move.distance}`, icon: 'swap', run: () => act.pend({ action: 'move' }) },

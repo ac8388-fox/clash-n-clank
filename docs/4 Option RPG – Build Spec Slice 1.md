@@ -183,6 +183,7 @@ These are the formulas and starting numbers to code. Everything is deterministic
 | Block-breaker | Each enemy has one: a strong (+1 damage), unblockable attack with a 3-exchange cooldown. Werewolf: **Pounce** (claws → Legs, Swift). Knight: **Shield Bash** (shield → Left, Fair; hard, so it can Clank). Used on exchange 0, it is normally ready again on exchange 4; each exchange the player Blocks right after Blocking takes one more off (so two Blocks running make it ready on exchange 3), never below ready. When it is ready the enemy uses it 5% of the time, 30% after the player Blocked, 70% after two Blocks running (instead of its pattern step, which then resumes). The name tag shows “Pounce ready in 2”, or “Pounce ready” in red |
 | Fortune opening | Seeded chance per exchange or trial: 5% + Luck%, capped at 50% (Explorer: always) |
 | Lucky dice | 1 + 1 per 10 Luck, max 7: d20, d12, d10, d8, d6, d4, d4 |
+| Lucky favor | The lucky number favors one attribute (1 Faith, 2 Strength, 3 Wisdom, 4 Agility). A lucky attempt with an action using it rolls one extra die, capped at 7: Pray (FAI), attacks and abilities (their attribute: sword, Plan B, Crusher STR; dagger AGI), Back off and Retreat (AGI), and trial options (their attribute). Items use no attribute, so never get it. Number 3 also lets Block be a lucky attempt: any lucky number and, if the Block stops an attack, it strikes back with the weapon's main attack times the critical multiplier (when in reach); none and it is the usual lucky failure (a free attack, then Off-Balance). An Explorer (not in the slice) picks the favored attribute at creation (`character.luckAttr`) |
 | Lucky result | No lucky number: the enemy gets a free Basic Attack and you become Off-Balance. Each lucky number adds ×1 to the multiplier (1 = ×2, 2 = ×3) |
 | Cooldowns | Swift 1 exchange, Fair 2, Drawn 3; Mastery and racial ability once per Rest |
 | Pray | One random combat TPT (Focused, Emboldened, Steeled, Blessed, Nimble), or two if the enemy took no offensive action |
@@ -230,12 +231,12 @@ Five events, two trials, two enemies, and one class are enough to exercise every
 **Character creation**
 
 - Four races offered at random from all nine, using the race table in *Core Rules*.
-- Lucky number: the player picks 1 to 4.
+- Lucky number: the player picks 1 to 4; each favors an attribute (see Lucky favor).
 - Four Main occupations offered at random from all 28. In the slice they are shown on the character sheet only; occupation abilities come later.
 - Class: Fighter Level 1, starting with both Level 1 abilities, Plan B and Crusher (every class starts with both Base abilities; *Class Abilities* → Class system rules). There is no ability step.
 - **Every choice is described before it is made.** Tapping a button (or starting to hold it) highlights it and shows its details in the scene area above the buttons; holding for the full half second chooses it. Long details scroll (“▼ more”). The first option starts highlighted.
   - Race: its four starting attributes, Luck and lucky dice, its racial ability in one line (and what it does in this slice), its strengths and weaknesses in plain words (attributes of 9 or more and 3 or less, and what they are for), and its permanent good and bad traits (their effects come later).
-  - Lucky number: one line on what it does.
+  - Lucky number: one line on what it favors, e.g. “Lucky number 2 — Strength: lucky Strength actions and trials roll one more die.” (and, for 3, that Block can be a lucky attempt), plus how lucky dice work and whether the attribute suits the chosen race. The buttons show the attribute (Faith, Strength, Wisdom, Agility).
   - Trade: its attribute, its Level 1 ability in one line from *Core Rules* → Occupations, marked “(coming later)”, and the specializations it unlocks at Level 3 (from *Class Abilities*), e.g. “Unlocks at Level 3: Gladiator (Fighter)”, or “no specialization yet”.
 - **Racial ability, slice version:** in trials, it replaces the weakest option and succeeds automatically, then waits for a Rest. Racial abilities in combat come later.
 
@@ -437,7 +438,7 @@ Slice 1 is done when a new player can finish the loop on a phone without help, a
 - [ ] Repeating the same attack two exchanges running draws a counter (Blocking twice running doesn't; its cost is the block-breaker coming round sooner)
 - [ ] Clank, Clash, Block, Pray, Item, Plan B and Crusher, and cooldowns all behave as specified
 - [ ] Overflow follows STR, AGI, WIS, FAI; defeat at all four pools empty
-- [ ] A Fortune opening appears, a lucky attempt rolls the right dice, and both outcomes apply
+- [ ] A Fortune opening appears, a lucky attempt rolls the right dice, and both outcomes apply; a lucky attempt with an action using the lucky number's attribute (1 Faith, 2 Strength, 3 Wisdom, 4 Agility) rolls one more die (never past 7), in fights and trials; with 3, Block can be a lucky attempt and a lucky Block hits back
 - [ ] Attacks can miss: always when Off-Balance, out of reach, or against a target that shifted first; otherwise by a small chance from AGI stamina + Luck (about 1 in 15, never above 1 in 5; Enraged misses more); a successful lucky attempt never misses; misses show in the result line
 - [ ] Paying attention pays: an attentive player (only what is on screen, best choice about 75% of the time) wins about 75–85% of fights, about 1 win in 4 a scrape, flawless wins rarer than 1 in 20; a new player who doesn't know the patterns wins 35–55%; random buttons win 10–25%; fights last about 10–20 exchanges (at both starts, prepared and walking in hurt); Clashes can be set up but aren't an easy win
 - [ ] Combat fatigue, Rest, and Sleep update stamina and traits correctly

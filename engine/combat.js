@@ -38,7 +38,7 @@ import { getWeapon, WEAPONS, ARMOR, CONSUMABLES, mainAttack, weaponAttack } from
 import { ABILITIES } from '../data/abilities.js';
 import { TRAITS, PRAY_TPTS } from '../data/traits.js';
 import {
-  ATTRS, attrTotals, luckOf, rollFortune, rollLuckyDice, luckyResult,
+  ATTRS, attrTotals, luckOf, rollFortune, rollLuckyDice, luckyResult, favoredAttr, favorDice,
   computeHit, blockResult, applyDamage, damageCharacter, isDefeated, staminaOf,
   tellWorkChance, readingLead, tellLevelAfterNight, TELL_LEVEL, TELL_NAME,
   useAttribute, actionAttribute, isPredictable, tickCooldowns, restoreStamina,
@@ -681,18 +681,21 @@ export function submitAction(characterIn, combatIn, choice) {
   }
 
 
-  // Lucky attempt: only when a Fortune opening is showing (not on a Block).
+  // Lucky attempt: only when a Fortune opening is showing. Block can be one
+  // only for a lucky number that favors Wisdom (3): a lucky Block also hits back.
+  // An action using the lucky number's favored attribute rolls one extra die.
   let lucky = null;
+  const luckyBlock = action === 'block' && favoredAttr(c) === 'WIS';
   // A move can be a lucky attempt only when the enemy's attack would still reach you after it.
   const moveCanBeLucky = action === 'move' && mv.action === 'attack' &&
     inReach(getWeapon(mv.weapon), mv.advance ? nearer(distanceAfter) : distanceAfter);
-  if (choice.lucky && cb.current.fortune.open && action !== 'block' && (action !== 'move' || moveCanBeLucky)) {
-    const rolls = rollLuckyDice(luckOf(c), rng);
+  if (choice.lucky && cb.current.fortune.open && (action !== 'block' || luckyBlock) && (action !== 'move' || moveCanBeLucky)) {
+    const rolls = rollLuckyDice(luckOf(c), rng, favorDice(c, attr));
     lucky = { rolls, ...luckyResult(rolls, c.luckyNumber) };
     cb.current.fortune.open = false;
     const shown = rolls.map(r => `d${r.sides}: ${r.value}`).join(', ');
     lines.push(lucky.success
-      ? (action === 'move' ? `Lucky! (${shown})` : `Lucky! (${shown}) Critical ×${lucky.multiplier}.`)
+      ? (action === 'move' || action === 'block' ? `Lucky! (${shown})` : `Lucky! (${shown}) Critical ×${lucky.multiplier}.`)
       : `No luck. (${shown})`);
   }
 
@@ -858,6 +861,19 @@ export function submitAction(characterIn, combatIn, choice) {
   // A Block that stopped an attack steadies the blocker: 10% of its lowest
   // bar's total (by share). A Block when nothing came still protects, but
   // refills nothing.
+  // A lucky Block that stopped an attack strikes back: the weapon's main attack, with the critical multiplier.
+  if (action === 'block' && lucky && lucky.success && ctx.playerStopped && weapon && !isDefeated(E.stamina)) {
+    const main = mainAttack(weapon);
+    if (inReach(weapon, cb.distance || enemy.range)) {
+      const dmg = computeHit({ weapon, totals: attrTotals(ctx.c), armorWeight: enemy.armor[SLOT_FOR[main.target]],
+                               resistWeak: damageMultiplier(enemy, weapon.drains), luckyMultiplier: lucky.multiplier, bonus: main.damage || 0 });
+      const r = applyDamage(E.stamina, weapon.drains, dmg);
+      E.stamina = r.stamina;
+      const landed = r.applied.reduce((n, a) => n + a.amount, 0);
+      lines.push(`Lucky Block! You strike back: your ${weapon.name.toLowerCase()} ${PLAYER_VERB[weapon.id] || 'hits'} ${ENEMY_PART[main.target]}. ${damageText(r.applied)}`);
+      events.push({ type: 'hit', who: 'player', target: main.target, amount: landed });
+    }
+  }
   if (action === 'block') cb.stats.playerBlocks += 1;
   if (action === 'block' && ctx.playerStopped && !isDefeated(staminaOf(ctx.c))) {
     const totals = attrTotals(ctx.c);
@@ -1180,7 +1196,7 @@ export function retreat(characterIn, combatIn, { lucky = false } = {}) {
   const exposed = enemyReaches(enemy, 'Far');
   let slipped = !exposed;
   if (exposed && lucky && cb.current.fortune.open) {
-    const rolls = rollLuckyDice(luckOf(c), ctx.rng);
+    const rolls = rollLuckyDice(luckOf(c), ctx.rng, favorDice(c, 'AGI'));   // getting away is an Agility action
     const res = luckyResult(rolls, c.luckyNumber);
     cb.current.fortune.open = false;
     const shown = rolls.map(r => `d${r.sides}: ${r.value}`).join(', ');

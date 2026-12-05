@@ -48,6 +48,7 @@ test('Shift range: close in / back off, and at Far, Approach / Retreat; lucky Ba
 
 // --- Character creation: every choice is described before it is made ----------------------------
 import { creationView } from '../ui/creation.js';
+import * as CREATION from '../ui/creation.js';
 import { unlockedBy } from '../data/specializations.js';
 
 const createCtx = (creation, hl = null) => ({ g: { creation }, ui: { hl }, act: new Proxy({}, { get: () => () => {} }) });
@@ -82,4 +83,13 @@ test('Trade details: attribute, its ability in one line (coming later), and the 
   ok(knight.includes('Unlocks at Level 3: Gladiator (Fighter), Paladin (Guardian), Commander (Tactician)'), knight);
   ok(text(v.details.down).includes('Unlocks at Level 3: no specialization yet'), 'Scholar unlocks none');
   eq(unlockedBy('thief'), ['Pugilist (Fighter)', 'Ninja (Rogue)', 'Swashbuckler (Rogue)', 'Jester (Bard)', 'Saboteur (Tactician)']);
+});
+
+test('Creation shows what each lucky number favors, in one line', () => {
+  const { luckyLine } = CREATION;
+  eq(luckyLine(2), 'Lucky number 2 — Strength: lucky Strength actions and trials roll one more die.');
+  eq(luckyLine(3), 'Lucky number 3 — Wisdom: lucky Wisdom actions and trials roll one more die, and Block can be a lucky attempt (a lucky Block also hits back).');
+  const v = creationView(createCtx({ step: 'lucky', raceId: 'beastborn' }, 'right'));
+  eq([v.diamond.up.sub, v.diamond.right.sub, v.diamond.down.sub, v.diamond.left.sub], ['Faith', 'Strength', 'Wisdom', 'Agility']);
+  ok(text(v.details.right).includes('It suits a Beastborn: Strength is one of your strengths.'), text(v.details.right));
 });

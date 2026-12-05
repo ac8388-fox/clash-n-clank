@@ -30,7 +30,7 @@ import { getRace } from '../data/races.js';
 import { TRAITS } from '../data/traits.js';
 import {
   attrTotal, trialCheck, trialSetback, isLuckyOnly, useAttribute,
-  rollFortune, rollLuckyDice, luckyResult, luckOf, isDefeated, staminaOf,
+  rollFortune, rollLuckyDice, luckyResult, luckOf, isDefeated, staminaOf, favorDice,
 } from './rules.js';
 import { createRng } from './random.js';
 
@@ -136,7 +136,7 @@ export function attemptTrial(characterIn, worldIn, choice) {
     c = useAttribute(c, o.attr);                          // at 0 stamina it wears Natural down
     if (lucky) {
       const rng = createRng(w.rngState);
-      const rolls = rollLuckyDice(luckOf(c), rng);
+      const rolls = rollLuckyDice(luckOf(c), rng, favorDice(c, o.attr));   // the favored attribute's option rolls one more
       w.rngState = rng.getState();
       w.trial.fortune = { open: false, hint: null };      // one lucky attempt per opening
       const res = luckyResult(rolls, c.luckyNumber);

@@ -439,3 +439,17 @@ test('Retreat the long way: from the Hills back to the Sealed Crypt takes two jo
   eq(back.world.eventId, 'crypt'); eq(back.journeys, 2);
   ok(back.world.timeOfDay !== t);
 });
+
+test('Trials: a lucky attempt on the option using your number’s attribute rolls one more die', () => {
+  for (let seed = 1; seed < 20000; seed++) {
+    const c = { ...createCharacter({ name: 'L', raceId: 'human', luckyNumber: 3, occupationId: 'knight' }), racialReady: false };
+    const s = goTo({ character: c, world: W.newRun({ name: 'L', raceId: 'human', luckyNumber: 3, occupationId: 'knight' }, seed).world }, 'S');
+    if (!s.world.trial.fortune.open) continue;
+    const wis = T.attemptTrial(c, s.world, { dir: 'down', lucky: true });    // Study the knots: Wisdom, favored by 3
+    ok(/d20: \d+, d12/.test(wis.lines[0]), wis.lines[0]);
+    const fai = T.attemptTrial(c, s.world, { dir: 'up', lucky: true });      // Pray for passage: Faith, not favored
+    ok(!/d12/.test(fai.lines[0]), fai.lines[0]);
+    return;
+  }
+  throw new Error('no seed');
+});

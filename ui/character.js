@@ -3,7 +3,7 @@ import { getRace } from '../data/races.js';
 import { OCCUPATIONS } from '../data/occupations.js';
 import { ABILITIES } from '../data/abilities.js';
 import { TRAITS } from '../data/traits.js';
-import { ATTRS, attrTotal, luckOf, luckyDice } from '../engine/rules.js';
+import { ATTRS, attrTotal, luckOf, luckyDice, favoredAttr } from '../engine/rules.js';
 import { readingLabel } from '../engine/combat.js';
 import { getEnemy } from '../data/enemies.js';
 import { esc } from './render.js';
@@ -26,6 +26,7 @@ export function characterPanel(g) {
     <h3>Attributes</h3>${ATTRS.map(k => `<div class="row"><span>${ATTR_WORD[k]}</span><span>${c.attrs[k].stamina} / ${attrTotal(c, k)}</span></div>` +
       (c.attrs[k].worn ? `<p class="tnt">${k} −${c.attrs[k].worn} (until you sleep) <span class="note">worn down acting on an empty bar</span></p>` : '')).join('')}
     <h3>Luck</h3><p>Luck ${luck} · lucky number ${c.luckyNumber} · dice ${luckyDice(luck).map(d => 'd' + d).join(', ')}</p>
+    <p class="note">${esc(ATTR_WORD[favoredAttr(c)])}: lucky ${esc(ATTR_WORD[favoredAttr(c)])} actions and trials roll one more die${favoredAttr(c) === 'WIS' ? '; Block can be a lucky attempt' : ''}.</p>
     <h3>Abilities</h3><p>${c.abilities.map(id => esc(ABILITIES[id].name)).join(', ')} · ${esc(r.ability)} (racial, ${c.racialReady ? 'ready' : 'used: back after a Rest'})</p>
     ${reading}
     <h3>Traits</h3>${c.traits.map(traitLine).join('') || '<p class="note">None.</p>'}
