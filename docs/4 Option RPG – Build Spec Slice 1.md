@@ -303,6 +303,8 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 
 **Known shortfalls.** Against the werewolf the attentive player is a little over 85% when prepared (89%), and new-player fights run just over 20 exchanges. Against the knight the new player is under 35% (33% / 25%) and the attentive player's flawless wins are 6–8% (aim under 5%): the knight hits rarely but hard (6), so a careful player sometimes takes no hit at all. Softer, more frequent knight hits were tried and made it far too easy for the attentive player.
 
+**Lucky favor check.** An attentive player who takes every Fortune opening (600 fights per case), with a lucky number that favors its sword (2, Strength) against ones that don't (1 Faith, 4 Agility), wins the same within noise: werewolf 81–83% / 76%, knight 73–76% / 67–69% (prepared / walking in hurt). The extra die doesn't move the difficulty. Taking every opening is a gamble, though: those players win less than ones who never take a lucky attempt (a failure gives the enemy a free attack and leaves you Off-Balance), so openings are worth taking when the stakes suit them, not always.
+
 **Stalling.** Earlier, an expert could drag knight fights to about 41 exchanges by Blocking its slow, predictable swings. With the knight's stamina now lower, expert fights last about 11 exchanges. The cause (after it is Blocked the knight's usual move is a Block of its own) is still there, so it is worth watching if the knight gets tougher again.
 
 |  | Werewolf | Barrow Knight |
