@@ -14,7 +14,7 @@ Each screen exists in all three folders:
 | Crypt.html | The Sealed Crypt trial |
 | Main.html | Combat, carousel page 1: the weapon's four attacks, each on the side it hits |
 | Abilities.html | Combat, carousel page 2: abilities, each on the side it hits; the block-breaker tag shows "ready" in red |
-| Side.html | Combat, the last carousel page (one swipe back from page 1): Pray, Item, Block, Retreat, with Block mid-hold |
+| Side.html | Combat, the last carousel page (one swipe back from page 1): Pray, Item, Block, Retreat |
 | Travel.html | Travel between events |
 
 Notes for building from these:
