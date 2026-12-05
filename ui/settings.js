@@ -1,15 +1,9 @@
 // Interface settings in one place, so they are easy to change later.
 
-// How long to press and hold to choose anything (options, targets, the
-// Fortune star then an action, and any other hold). In seconds.
-export const HOLD_SECONDS = 0.5;
+// Every button commits on a single tap (Build Spec → Controls). To guard
+// against mistakes, taps are ignored for this long after the screen changes,
+// so one tap never lands twice. In milliseconds.
+export const TAP_GUARD_MS = 300;
 
-// The same, in milliseconds, for code that needs it.
-export const HOLD_MS = Math.round(HOLD_SECONDS * 1000);
-
-// Words for the hold time, for help text ("half a second").
-export function holdWords() {
-  if (HOLD_SECONDS === 0.5) return 'half a second';
-  if (HOLD_SECONDS === 1) return 'one second';
-  return `${HOLD_SECONDS} seconds`;
-}
+// A touch that moves farther than this (in screen pixels) is a swipe, not a tap.
+export const TAP_SLOP_PX = 24;

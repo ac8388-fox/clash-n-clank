@@ -1,10 +1,8 @@
 // Small helpers the screens share.
 import { ATTRS, attrTotal } from '../engine/rules.js';
-import { holdWords } from './settings.js';
 
 export const ATTR_WORD = { STR: 'Strength', AGI: 'Agility', WIS: 'Wisdom', FAI: 'Faith' };
 export const DIR_WORD = { N: 'North', E: 'East', S: 'South', W: 'West' };
-export const HOLD_HELP = () => `hold ${holdWords()} to choose`;
 
 // The four stamina bars for the top bar.
 export function statsFor(character) {

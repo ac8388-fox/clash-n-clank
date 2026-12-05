@@ -3,22 +3,22 @@
 // at random from all 28, and a name. Every Fighter starts with both Level 1
 // abilities (Plan B and Crusher), so there is no ability step.
 //
-// Every choice is described before it is made: tapping a button (or starting
-// to hold it) highlights it and shows its details in the scene area above the
-// buttons (they scroll if long); holding for the full half second chooses it.
+// Every choice is described before it is made: tapping an option highlights
+// it and shows its details in the scene area above the buttons (they scroll if
+// long); tapping the highlighted option chooses it. The first option starts
+// highlighted, so one tap on it chooses it.
 import { getRace } from '../data/races.js';
 import { OCCUPATIONS } from '../data/occupations.js';
 import { ABILITIES } from '../data/abilities.js';
 import { unlockedBy } from '../data/specializations.js';
 import { calcLuck, luckyDice, ATTRS, LUCKY_ATTR } from '../engine/rules.js';
 import { esc } from './render.js';
-import { holdWords } from './settings.js';
 import { ATTR_WORD } from './common.js';
 
 const DIRS = ['up', 'right', 'down', 'left'];
 const occ = (id) => OCCUPATIONS.find(o => o.id === id);
 const STEPS = ['race', 'lucky', 'occupation', 'name'];
-const HELP = () => 'tap to read · hold to choose';
+const HELP = () => 'tap to read · tap again to choose';
 
 // What each attribute does, in plain words (for strengths and weaknesses).
 const DOES = {
@@ -107,7 +107,6 @@ export function creationView(ctx) {
                 { text: back, cls: 'dim' }];
     v.diamond = { up: { label: 'Begin', icon: 'play', run: () => act.begin() } };
     v.center = { text: 'Ready?' };
-    v.helper = `hold ${holdWords()} to choose`;
     return v;
   }
   v.detailsOn = hl;

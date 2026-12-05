@@ -92,11 +92,11 @@
   </div>
 
   <div class="diamond" id="diamond">
-    <button class="opt up" type="button" data-dir="up"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
-    <button class="opt left" type="button" data-dir="left"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt up" type="button" data-dir="up"><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt left" type="button" data-dir="left"><span class="lbl"></span><span class="sub"></span></button>
     <div class="center" id="mode"></div>
-    <button class="opt right" type="button" data-dir="right"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
-    <button class="opt down" type="button" data-dir="down"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt right" type="button" data-dir="right"><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt down" type="button" data-dir="down"><span class="lbl"></span><span class="sub"></span></button>
   </div>
   <div class="pager">
     <button id="prev" type="button">◀ Page</button>
@@ -107,7 +107,7 @@
 
   <div id="result"></div>
   <div id="end"></div>
-  <p class="small" id="help">Hold a button for half a second to choose. In a fight, swipe left or right for more actions; swipe down to go back. When a ★ appears, tap it, then hold a choice for a lucky attempt.</p>
+  <p class="small" id="help">Tap a button to choose. In a fight, swipe left or right for more actions; swipe down to go back. When a ★ appears, tap it, then tap a choice for a lucky attempt.</p>
   <div id="log"></div>
 
 <script type="module">
@@ -122,7 +122,6 @@
   import { TRAITS } from './data/traits.js';
   import { newSeed } from './engine/random.js';
   import { attachHold, attachKeyboard, attachSwipes } from './ui/hold.js';
-  import { holdWords } from './ui/settings.js';
 
   const SAVE = 'clash-n-clank.worldtest';
   const SAVE_VERSION = 2;   // bump when rules change; older saves start fresh
@@ -369,7 +368,7 @@
     const open = fortune && fortune.open && g.screen !== 'end';
     $('star').classList.toggle('show', !!open);
     $('star').classList.toggle('armed', !!open && ui.armed);
-    $('hint').textContent = open ? `${fortune.hint} ${ui.armed ? 'Lucky attempt armed: hold a choice.' : 'Tap ★ for a lucky attempt.'}` : '';
+    $('hint').textContent = open ? `${fortune.hint} ${ui.armed ? 'Lucky attempt armed: tap a choice.' : 'Tap ★ for a lucky attempt.'}` : '';
 
     // Diamond
     const s = slots();
@@ -388,7 +387,7 @@
     $('totrial').hidden = !(g.screen === 'travel' && arrival(w).screen === 'trial');
     $('prev').hidden = $('next').hidden = !(g.screen === 'combat' && pageCount() > 1);
 
-    $('result').innerHTML = g.lines.map(l => `<div>${l}</div>`).join('') || '<div class="small">Hold a direction to travel.</div>';
+    $('result').innerHTML = g.lines.map(l => `<div>${l}</div>`).join('') || '<div class="small">Tap a direction to travel.</div>';
     if (g.screen === 'end') {
       $('end').innerHTML = g.runOver === 'victory'
         ? `<div style="font-size:28px">VICTORY</div><div>Both the werewolf and the Barrow Knight are defeated. Day ${w.day}, ${w.timeOfDay}. Tap Restart to play again.</div>`
@@ -414,7 +413,6 @@
   $('totrial').addEventListener('click', () => { arrive(arrival(g.world)); save(); render(); });
   $('star').addEventListener('click', toggleLucky);
   $('restart').addEventListener('click', newGame);
-  $('help').textContent = $('help').textContent.replace('half a second', holdWords());
 
   const saved = load();
   if (saved) { g = saved; render(); } else newGame();

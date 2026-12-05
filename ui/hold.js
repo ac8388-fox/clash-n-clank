@@ -1,76 +1,65 @@
-// Press-and-hold controls (Build Spec → Controls).
-// A choice commits only after a short hold (HOLD_SECONDS in ui/settings.js,
-// half a second); a bar fills inside the button while you hold; letting go
-// early cancels. Works with touch, mouse, and keyboard (arrow keys or WASD).
+// Tap controls (Build Spec → Controls). Every button commits on a single tap.
+// Guards against mistakes: a touch that moves more than TAP_SLOP_PX (a swipe)
+// is not a tap, and taps are ignored for TAP_GUARD_MS after the screen
+// changes (ui/render.js calls quiet() after drawing), so one tap never lands
+// twice. Works with touch, mouse, and keyboard (an arrow key or WASD chooses).
 
-import { HOLD_MS } from './settings.js';
-export { HOLD_MS };
+import { TAP_GUARD_MS, TAP_SLOP_PX } from './settings.js';
+export { TAP_GUARD_MS };
 
-// Make a button commit after the hold time.
-// The button needs a child element with class "fill" for the progress bar.
-// onProgress(f), if given, is told the fill (0 to 1) too, so another element
-// can fill along with it (the enemy's zone while a target button is held).
-// onStart(), if given, is called the moment a press begins (a tap highlights).
-export function attachHold(button, onCommit, { duration = HOLD_MS, onProgress = null, onStart = null } = {}) {
-  let start = 0, raf = 0, active = false, startX = 0, startY = 0;
-  const fill = button.querySelector('.fill');
+let quietUntil = 0;
+// Ignore taps for a moment (after the screen changes, or after a tap commits).
+export function quiet(ms = TAP_GUARD_MS) { quietUntil = Math.max(quietUntil, now() + ms); }
+export function tapAllowed() { return now() >= quietUntil; }
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-  const setFill = (f) => { if (fill) fill.style.transform = `scaleX(${f})`; if (onProgress) onProgress(f); };
-  const stop = () => {
-    active = false;
-    cancelAnimationFrame(raf);
-    setFill(0);
-    button.classList.remove('holding');
-  };
-  const tick = () => {
-    if (!active) return;
-    const f = Math.min(1, (performance.now() - start) / duration);
-    setFill(f);
-    if (f >= 1) { stop(); onCommit(); return; }
-    raf = requestAnimationFrame(tick);
-  };
-  const begin = (x = 0, y = 0) => {
-    if (button.disabled || active) return;
-    active = true; start = performance.now(); startX = x; startY = y;
-    button.classList.add('holding');
-    if (onStart) onStart();
-    raf = requestAnimationFrame(tick);
-  };
-
-  button.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
+// Make an element commit on a single tap. onPress(), if given, is called when
+// a finger first touches it (for a pressed look). Returns { press } so the
+// keyboard can tap it too.
+export function attachTap(el, onCommit, { onPress = null } = {}) {
+  let down = null;
+  const cancel = () => { down = null; el.classList.remove('pressed'); };
+  el.addEventListener('pointerdown', (e) => {
+    if ((e.button !== undefined && e.button !== 0) || el.disabled) return;
     e.preventDefault();
-    try { button.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-    begin(e.clientX, e.clientY);
+    try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    down = { x: e.clientX, y: e.clientY };
+    el.classList.add('pressed');
+    if (onPress) onPress();
   });
-  button.addEventListener('pointermove', (e) => {
-    // Moving a finger far (a swipe) cancels the hold.
-    if (active && Math.hypot(e.clientX - startX, e.clientY - startY) > 24) stop();
+  el.addEventListener('pointermove', (e) => {
+    // Moving a finger far turns the touch into a swipe: not a tap.
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP_PX) cancel();
   });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(ev, stop);
-  button.addEventListener('contextmenu', (e) => e.preventDefault());
-  // A plain click (or double click) does nothing on its own.
-  button.addEventListener('click', (e) => e.preventDefault());
-
-  return { begin: () => begin(), cancel: stop, isActive: () => active };
+  el.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    const still = Math.hypot(e.clientX - down.x, e.clientY - down.y) <= TAP_SLOP_PX;
+    cancel();
+    if (still && !el.disabled && tapAllowed()) { quiet(); onCommit(); }
+  });
+  for (const ev of ['pointercancel', 'lostpointercapture']) el.addEventListener(ev, cancel);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('click', (e) => e.preventDefault());     // the tap is handled on pointerup
+  return { press: () => { if (!el.disabled && tapAllowed()) { quiet(); onCommit(); } } };
 }
+// Older pages call it by its earlier name.
+export const attachHold = attachTap;
 
-// Keyboard: hold an arrow key or WASD for the hold time to choose that
-// direction. getHold(dir) returns the hold controller for that direction.
-export function attachKeyboard({ getHold, onPage, onBack, onLucky }) {
+// Keyboard: an arrow key or WASD taps that direction's button.
+// getTap(dir) returns the tap controller for that direction.
+export function attachKeyboard({ getHold, getTap = getHold, onPage, onBack, onLucky }) {
   const KEYS = {
     ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', ArrowLeft: 'left',
     w: 'up', d: 'right', s: 'down', a: 'left', W: 'up', D: 'right', S: 'down', A: 'left',
   };
-  let held = null;
   window.addEventListener('keydown', (e) => {
     if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
     const dir = KEYS[e.key];
     if (dir) {
       e.preventDefault();
-      if (e.repeat || held) return;
-      const h = getHold(dir);
-      if (h) { held = { key: e.key, h }; h.begin(); }
+      if (e.repeat) return;
+      const t = getTap(dir);
+      if (t) t.press();
       return;
     }
     if (e.key === 'q' || e.key === 'Q') onPage && onPage(-1);
@@ -78,10 +67,6 @@ export function attachKeyboard({ getHold, onPage, onBack, onLucky }) {
     else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); onBack && onBack(); }
     else if (e.key === 'l' || e.key === 'L') onLucky && onLucky();
   });
-  window.addEventListener('keyup', (e) => {
-    if (held && held.key === e.key) { held.h.cancel(); held = null; }
-  });
-  window.addEventListener('blur', () => { if (held) { held.h.cancel(); held = null; } });
 }
 
 // Swipes on an area: left / right pages, down goes back.

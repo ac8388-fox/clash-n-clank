@@ -76,9 +76,6 @@ button { font-family: inherit; color: var(--white); }
 [data-display="house"] .opt .ico, [data-display="full"] .opt .ico { display: block; }
 [data-display="house"] .opt.long, [data-display="full"] .opt.long { font-size: 17px; }
 /* The hold bar inside the button */
-.opt .hold { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 6px; border: 1px solid var(--white); display: none; }
-.opt.holding .hold { display: block; }
-.opt .hold .fill { display: block; width: 100%; height: 100%; background: var(--white); box-shadow: 2px 2px 0 var(--glow);
   transform: scaleX(0); transform-origin: left center; }
 
 .prompt { position: absolute; top: 396px; left: 112px; right: 112px; height: 84px; margin: 0; z-index: 2;
@@ -251,7 +248,7 @@ button { font-family: inherit; color: var(--white); }
 .foe .zone { position: absolute; box-sizing: border-box; }
 .foe .zone.live { pointer-events: auto; cursor: pointer; touch-action: none; }
 .foe.targeting .zone { border: 2px solid var(--glow); }
-.foe .zone .fill { position: absolute; inset: 0; background: rgba(91, 200, 245, .45); transform: scaleX(0); transform-origin: left; }
+.foe .zone.pressed { background: rgba(91, 200, 245, .35); }
 /* Tells: the zones it rules out are dimmed; a reverse tell marks its zone "safe". */
 .foe .zone.ruled { background: rgba(0, 0, 0, .55); }
 .foe.targeting .zone.ruled { border-style: dashed; }
@@ -350,3 +347,7 @@ button { font-family: inherit; color: var(--white); }
 .opt.hl .lbl { color: var(--glow); }
 .details.more::after { content: '▼ more'; position: sticky; bottom: 0; float: right; font-size: 15px; color: var(--glow);
   background: var(--black); padding: 0 4px; }
+
+/* A single tap chooses: a short pressed look while a finger is down (no fill bar). */
+.opt.pressed:not([disabled]) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--glow); }
+.iconbtn.pressed, .panel .choice.pressed, .menu button.pressed { transform: translate(1px, 1px); }

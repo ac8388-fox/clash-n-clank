@@ -107,11 +107,11 @@
   <div id="status"></div>
 
   <div class="diamond" id="diamond">
-    <button class="opt up" type="button" data-dir="up"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
-    <button class="opt left" type="button" data-dir="left"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt up" type="button" data-dir="up"><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt left" type="button" data-dir="left"><span class="lbl"></span><span class="sub"></span></button>
     <div class="center"><div id="mode"></div></div>
-    <button class="opt right" type="button" data-dir="right"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
-    <button class="opt down" type="button" data-dir="down"><span class="fill"></span><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt right" type="button" data-dir="right"><span class="lbl"></span><span class="sub"></span></button>
+    <button class="opt down" type="button" data-dir="down"><span class="lbl"></span><span class="sub"></span></button>
   </div>
   <div class="pager">
     <button id="prev" type="button">◀ Page</button>
@@ -121,7 +121,7 @@
 
   <div id="result"></div>
   <div id="end"></div>
-  <p class="help" id="help">Hold a button for half a second to choose. Swipe left or right for more actions; swipe down to go back. When a ★ appears, tap it, then hold an action for a lucky attempt.</p>
+  <p class="help" id="help">Tap a button to choose. Swipe left or right for more actions; swipe down to go back. When a ★ appears, tap it, then tap an action for a lucky attempt.</p>
   <div id="log"></div>
 
 <script type="module">
@@ -134,7 +134,6 @@
   import { TRAITS } from './data/traits.js';
   import { newSeed } from './engine/random.js';
   import { attachHold, attachKeyboard, attachSwipes } from './ui/hold.js';
-  import { holdWords } from './ui/settings.js';
   import { readingLabel } from './engine/combat.js';
 
   const SAVE = 'clash-n-clank.practice';
@@ -256,7 +255,7 @@
     const fortune = !combat.outcome && cur && cur.fortune.open;
     $('star').classList.toggle('show', fortune);
     $('star').classList.toggle('armed', fortune && ui.armed);
-    $('hint').textContent = fortune ? cur.fortune.hint + (ui.armed ? '  Lucky attempt armed: hold an action.' : '  Tap ★ for a lucky attempt.') : '';
+    $('hint').textContent = fortune ? cur.fortune.hint + (ui.armed ? '  Lucky attempt armed: tap an action.' : '  Tap ★ for a lucky attempt.') : '';
 
     if (combat.outcome) {
       $('caption').textContent = combat.outcome === 'victory' ? 'The werewolf lies still.' : 'You have fallen.';
@@ -312,7 +311,7 @@
     const ex = combat.outcome ? combat.exchange : combat.exchange - 1;
     $('result').innerHTML = game.lastLines.length
       ? `<div class="ex">Exchange ${ex}</div>` + game.lastLines.map(l => `<div>${l}</div>`).join('')
-      : '<div class="ex">Read the werewolf, then hold a choice.</div>';
+      : '<div class="ex">Read the werewolf, then tap a choice.</div>';
 
     if (combat.outcome && game.summary) {
       const f = game.summary.fatigue;
@@ -343,7 +342,6 @@
   $('back').addEventListener('click', back);
   $('star').addEventListener('click', toggleLucky);
   $('restart').addEventListener('click', newGame);
-  $('help').innerHTML = $('help').innerHTML.replace('half a second', holdWords());
 
   const saved = load();
   if (saved) {

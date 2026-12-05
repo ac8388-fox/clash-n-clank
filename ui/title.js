@@ -1,5 +1,4 @@
 // Title screen: New Game, Continue, Settings.
-import { HOLD_HELP } from './common.js';
 
 export function titleView(ctx) {
   return {
@@ -12,6 +11,5 @@ export function titleView(ctx) {
       right: { label: 'Settings', icon: 'gear', run: ctx.act.openSettings },
       down: ctx.hasSave ? { label: 'Continue', icon: 'book', run: ctx.act.continueGame } : null,
     },
-    helper: HOLD_HELP(),
   };
 }

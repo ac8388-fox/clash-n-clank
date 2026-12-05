@@ -26,7 +26,7 @@ import { TRAITS } from '../data/traits.js';
 import { availableActions, breakerStatus, nearer, farther } from '../engine/combat.js';
 import { favoredAttr } from '../engine/rules.js';
 import { ATTRS } from '../engine/rules.js';
-import { statsFor, resultLines, HOLD_HELP } from './common.js';
+import { statsFor, resultLines } from './common.js';
 
 const DIRS = ['up', 'right', 'down', 'left'];
 const TARGET = { up: 'head', left: 'left', right: 'right', down: 'legs' };
@@ -87,12 +87,12 @@ export function combatView(ctx) {
             breaker: (() => { const b = breakerStatus(cb); return b && { text: b.readyIn ? `${b.name} ready in ${b.readyIn}` : `${b.name} ready`, ready: !b.readyIn }; })() },
     caption: cb.current.caption,
     speech: cb.exchange === 1 && !g.lines.length ? `“${e.line}”` : null,
-    hint: fortune.open && !clash ? `★ ${fortune.hint}${ui.armed ? ' Armed: hold a choice.' : ''}` : null,
+    hint: fortune.open && !clash ? `★ ${fortune.hint}${ui.armed ? ' Armed: tap a choice.' : ''}` : null,
     chips: clash ? [] : tells,
     top: [cb.current.caption, ...(cb.exchange === 1 && !g.lines.length ? [`“${e.line}”`] : []),
           ...tells.map(t => ({ text: t, cls: 'tell' }))],
     bottom: [
-      ...(fortune.open && !clash ? [{ text: `★ ${fortune.hint} ${ui.armed ? 'Armed: hold a choice.' : 'Tap the star, then hold a choice, for a lucky attempt.'}`, cls: 'hint' }] : []),
+      ...(fortune.open && !clash ? [{ text: `★ ${fortune.hint} ${ui.armed ? 'Armed: tap a choice.' : 'Tap the star, then tap a choice, for a lucky attempt.'}`, cls: 'hint' }] : []),
       ...results,
       ...(status ? [{ text: status, cls: 'dim' }] : []),
     ],
@@ -124,7 +124,6 @@ export function combatView(ctx) {
     v.bottom = [...results];
     v.diamond = {};
     for (const d of DIRS) v.diamond[d] = { label: TARGET_LABEL[TARGET[d]], icon: TARGET_ICON[TARGET[d]], zone: TARGET[d], run: () => act.clash(TARGET[d]) };
-    v.helper = HOLD_HELP();
     if (v.enemy) v.enemy.zoneRun = Object.fromEntries(DIRS.map(d => [TARGET[d], v.diamond[d].run]));
     return v;
   }
@@ -148,7 +147,6 @@ export function combatView(ctx) {
         : { label: 'Back off', sub: lucky ? 'lucky: slip away' : `to ${farther(m.distance)}`, icon: 'leave', run: () => act.fight({ action: 'move', dir: 'out' }) },
     };
     v.center = { html: `Shift range<br>(${m.distance})` };
-    v.helper = HOLD_HELP();
     return v;
   }
 
@@ -187,7 +185,7 @@ export function combatView(ctx) {
     }
   }
   v.center = { text: 'Choose your action' };
-  // Graphic: hold a part of the enemy to strike it with the weapon's attack aimed there.
+  // Graphic: tap a part of the enemy to strike it with the weapon's attack aimed there.
   if (v.enemy) {
     v.enemy.zoneRun = {};
     for (const a of acts.attacks) if (a.enabled) v.enemy.zoneRun[a.target] = () => act.fight({ action: 'attack', attackId: a.id });

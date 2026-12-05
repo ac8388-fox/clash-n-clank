@@ -237,7 +237,7 @@ function choose(dir) {
   draw();
 }
 
-// Holding a part of the enemy (Graphic fights): the attack aimed there, a Block there, or a Clash push.
+// Tapping a part of the enemy (Graphic fights): the attack aimed there, a Block there, or a Clash push.
 function zone(z) {
   if (ui.overlay || ui.busy) return;
   const run = view.enemy && view.enemy.zoneRun && view.enemy.zoneRun[z];

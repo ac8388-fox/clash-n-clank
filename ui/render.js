@@ -19,15 +19,16 @@
 //   toast
 //   details: { up | right | down | left: html }, detailsOn: dir – character creation:
 //          what each option is, shown above the buttons for the highlighted one
-//          (diamond entries with hl: true are highlighted); pressing a button highlights it
+//          (diamond entries with hl: true are highlighted); tapping another option
+//          highlights it (shows its details), tapping the highlighted one chooses it
 //   enemy: { sprite, box, zones, health, enraged, targeting, ruledOut, safe, fx, falling, zoneRun }
-//          zoneRun: { head | left | right | legs: fn } – holding that zone runs it
+//          zoneRun: { head | left | right | legs: fn } – tapping that zone runs it
 //          (an attack aimed there, a Block there, or a Clash push)
 //          – Graphic fights only: the enemy as its own layer over the background
 //            (see enemyLayer below); fx: { id, events } plays once per id.
 
 import { icon, MENU_ICON, CLOSE_ICON, ROSE_ICON, FACING_TRIANGLE } from './icons.js';
-import { attachHold } from './hold.js';
+import { attachTap, quiet } from './hold.js';
 
 const DIRS = ['up', 'right', 'down', 'left'];
 const NAMES = { STR: 'STR', AGI: 'AGI', WIS: 'WIS', FAI: 'FAI' };
@@ -63,7 +64,7 @@ function enemyLayer(en, display) {
     const live = en.zoneRun && en.zoneRun[z] ? ' live' : '';
     return `<div class="${cls}${live}" data-zone="${z}" data-dir="${ZONE_DIR[z]}" aria-label="${z}" ` +
       `style="left:${pct(l)};top:${pct(t)};width:${pct(w)};height:${pct(h)}">` +
-      `<span class="fill"></span>${en.safe === z ? '<span class="safe">safe</span>' : ''}</div>`;
+      `${en.safe === z ? '<span class="safe">safe</span>' : ''}</div>`;
   }).join('');
 
   // Marks on the enemy: damage floats up red, MISS, a shield where it Blocked, sparks on a Clank.
@@ -152,7 +153,7 @@ function option(dir, o) {
   return `<button class="${cls}" data-dir="${dir}" ${o.zone ? `data-zone="${o.zone}"` : ''} ${o.enabled === false ? 'disabled' : ''} aria-label="${esc(o.label)}${o.sub ? ', ' + esc(o.sub) : ''}">` +
     (o.icon ? icon(o.icon, 38) : '') +
     `<span class="lbl">${esc(o.label)}</span>` + (o.sub ? `<span class="sub">${esc(o.sub)}</span>` : '') +
-    `<span class="hold" aria-hidden="true"><span class="fill"></span></span></button>`;
+    `</button>`;
 }
 
 export function render(root, view, display, handlers) {
@@ -219,37 +220,37 @@ export function render(root, view, display, handlers) {
     meters.forEach(m => { m.style.width = m.dataset.to + '%'; lastFractions[m.dataset.meter] = m.dataset.to; });
   }));
 
-  // Taps (chrome: menu, compass, corners, star, overlay items) and holds (choices).
-  root.querySelectorAll('[data-tap]').forEach(el => el.addEventListener('click', (e) => {
-    e.preventDefault(); e.stopPropagation(); handlers.tap(el.dataset.tap);
-  }));
+  // Every button commits on a single tap: chrome (menu, compass, corners, star,
+  // overlay items), choices, and the parts of the enemy (ui/hold.js guards
+  // against swipes and double taps).
+  root.querySelectorAll('[data-tap]').forEach(el => attachTap(el, () => handlers.tap(el.dataset.tap)));
   root.querySelectorAll('[data-input]').forEach(el => el.addEventListener('input', () => handlers.input(el.dataset.input, el.value)));
-  // The enemy's zones are targets too: holding a part of the enemy strikes it with
-  // the attack aimed there (or Blocks there, or pushes the Clash that way).
-  // Holding a button fills the zone it aims at, and holding a zone fills its button.
   const holds = {};
-  const foe = root.querySelector('.foe');
-  const zoneFill = (zone) => foe && zone && foe.querySelector(`.zone[data-zone="${zone}"] .fill`);
-  const btnFill = (zone) => root.querySelector(`.opt[data-zone="${zone}"]:not([disabled]) .fill`);
-  const follow = (el) => (f) => { if (el) el.style.transform = `scaleX(${f})`; };
   root.querySelectorAll('.opt').forEach(b => {
     if (b.classList.contains('empty')) return;
-    // With details (character creation), pressing a button highlights it and shows its details.
-    const onStart = v.details ? () => {
+    // With details (character creation): tapping another option highlights it and
+    // shows its details; tapping the highlighted option chooses it.
+    const highlight = () => {
       root.querySelectorAll('.detail').forEach(x => { x.hidden = x.dataset.for !== b.dataset.dir; });
       root.querySelectorAll('.opt.hl').forEach(x => x.classList.remove('hl'));
       b.classList.add('hl');
       const box = root.querySelector('.details'); if (box) { box.scrollTop = 0; markMore(box); }
       if (handlers.highlight) handlers.highlight(b.dataset.dir);
-    } : null;
-    holds[b.dataset.dir] = attachHold(b, () => handlers.choose(b.dataset.dir), { onProgress: follow(zoneFill(b.dataset.zone)), onStart });
+    };
+    const commit = () => {
+      if (v.details && !b.classList.contains('hl')) return highlight();
+      handlers.choose(b.dataset.dir);
+    };
+    holds[b.dataset.dir] = attachTap(b, commit);
   });
   // Long details scroll: show "more" until the bottom is reached.
   const details = root.querySelector('.details');
   if (details) { markMore(details); details.addEventListener('scroll', () => markMore(details), { passive: true }); }
-  if (foe) foe.querySelectorAll('.zone.live').forEach(z => {
-    attachHold(z, () => handlers.zone(z.dataset.zone), { onProgress: follow(btnFill(z.dataset.zone)) });
-  });
+  // Tapping a part of the enemy: the attack aimed there (or the Clash push that way).
+  const foe = root.querySelector('.foe');
+  if (foe) foe.querySelectorAll('.zone.live').forEach(z => attachTap(z, () => handlers.zone(z.dataset.zone)));
+  // The screen just changed: ignore taps for a moment, so one tap never lands twice.
+  quiet();
   return holds;
 }
 

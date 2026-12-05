@@ -67,7 +67,7 @@ The Item button sits on the left, but using an item costs no Agility (or any att
 Abilities and combat never roll. Luck adds an optional gamble: when a Fortune opening appears, the player can attach a roll to an action for a Critical, at the risk of a penalty.
 
 - **Fortune openings:** a glowing star and a hint in the scene ("He slips on the wet stone"). They appear more often with higher Luck. The Explorer always has one.
-- **Gambling:** tap the glowing Fortune star to arm it, then hold the action for half a second (on desktop, click the star or press L, then hold). Without an opening there is no star to arm.
+- **Gambling:** tap the glowing Fortune star to arm it, then tap the action (on desktop, click the star or press L, then choose). Without an opening there is no star to arm.
 - **Lucky number:** chosen at character creation, 1 to 4 (Explorer: 1 or 2). Each number favors one attribute: **1 Faith, 2 Strength, 3 Wisdom, 4 Agility**. A lucky attempt with any action that uses that attribute rolls one extra lucky die (never past the 7-die maximum): Pray, attacks, abilities, Back off, Retreat, and trial options alike, including future ones. Number 3 also lets Block be a lucky attempt: a lucky Block that stops an attack also hits back. An Explorer, whose number is only 1 or 2, picks which attribute its number favors at creation.
 - **Dice:** 1, plus 1 per 10 Luck, to a maximum of 7. Each added die is smaller.
 
@@ -416,7 +416,7 @@ The screen is a tall vertical diamond of four choices under a text-and-pixel-art
 
 | Input | Mobile | Desktop |
 | --- | --- | --- |
-| Choose an action, ability, or target | Press and hold for half a second (a bar fills inside the button) | Hold the mouse button, or hold an arrow key, for half a second |
+| Choose an action, ability, or target | A single tap (a touch that turns into a swipe doesn't count; taps right after the screen changes are ignored) | Click, or press an arrow key |
 | Page the carousel | Swipe left or right | Mouse wheel or Q / E |
 | Back or cancel | Swipe down | Backspace or Esc |
 | Details (reserved) | Swipe up | — |
@@ -427,7 +427,7 @@ The screen is a tall vertical diamond of four choices under a text-and-pixel-art
 - The carousel wraps around both ways, so the last page sits right behind page 1: one swipe back from page 1 reaches Pray, Item, and Block; one swipe forward reaches the abilities. The page dots show the wrap.
 - New abilities are added to the next open slot; outside combat, the player can rearrange them.
 - Spent abilities stay in place, grayed out with their reset condition, so positions never shift.
-- A choice commits only after a half-second hold, which prevents accidental taps and double clicks; letting go early cancels, and swipe down backs out. For a lucky attempt, tap the glowing Fortune star to arm it, then hold the action.
+- A choice commits on a single tap. To guard against mistakes, a touch that turns into a swipe isn't a tap, and taps are ignored for about 0.3 seconds after the screen changes, so one tap never lands twice; swipe down backs out. For a lucky attempt, tap the glowing Fortune star to arm it, then tap the action.
 
 **Style:** four colors only: black background, white text and pixel graphics, light always falls from the upper left, so white highlights sit on top and left edges and a sky blue (#5BC8F5) shadow falls to the lower right of outlines, icons, and objects (never text), and red for danger and heat: enemy names and eyes, blood, fire, torches, and the setting sun. The map is the one place with more detail, in the spirit of old DOS and roguelike maps.
 

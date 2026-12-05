@@ -1,15 +1,15 @@
 // Interface settings (no screen needed).
 import { test, eq, ok } from './harness.js';
-import { HOLD_SECONDS, HOLD_MS, holdWords } from '../ui/settings.js';
-import { HOLD_MS as HOLD_USED } from '../ui/hold.js';
+import { TAP_GUARD_MS, TAP_SLOP_PX } from '../ui/settings.js';
+import { TAP_GUARD_MS as GUARD_USED, quiet, tapAllowed } from '../ui/hold.js';
 
-test('Hold to choose: half a second, set in one place and used by the hold controls', () => {
-  eq(HOLD_SECONDS, 0.5);
-  eq(HOLD_MS, 500);
-  eq(HOLD_USED, HOLD_MS, 'ui/hold.js uses the setting');
-  eq(holdWords(), 'half a second');
+test('Tap to choose: one tap commits; taps are ignored for 0.3 s after the screen changes; a swipe is not a tap', () => {
+  eq(TAP_GUARD_MS, 300);
+  eq(GUARD_USED, TAP_GUARD_MS, 'ui/hold.js uses the setting');
+  ok(TAP_SLOP_PX > 0 && TAP_SLOP_PX <= 30, 'a small movement still counts as a tap; more is a swipe');
+  quiet();
+  eq(tapAllowed(), false, 'right after a change, taps are ignored');
 });
-
 // --- Combat carousel order (Build Spec → Interface implementation: Carousel) -------------------
 import { combatView, pageCount } from '../ui/combat.js';
 import { startCombat } from '../engine/combat.js';

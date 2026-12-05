@@ -3,7 +3,6 @@
 import { EVENTS, getEvent } from '../data/events.js';
 import { exitsFor } from '../engine/world.js';
 import { esc } from './render.js';
-import { holdWords } from './settings.js';
 import { DIR_WORD } from './common.js';
 
 export const DISPLAYS = [
@@ -26,7 +25,7 @@ export function settingsPanel(settings) {
     `<h3>Motion</h3>` +
     [['full', 'Full motion', 'Hits recoil, Clanks shake the scene.'], ['reduce', 'Reduce motion', 'No shakes or recoils; flashes and numbers stay.']]
       .map(([id, label, note]) => `<button class="choice${(settings.motion || 'full') === id ? ' on' : ''}" data-tap="motion:${id}">${esc(label)}<br><span class="note">${esc(note)}</span></button>`).join('') +
-    `<h3>Controls</h3><p class="note">Hold to choose: ${esc(holdWords())}.</p>` };
+    `<h3>Controls</h3><p class="note">Tap to choose. A swipe is never a tap, and a tap right after the screen changes is ignored, so one tap never counts twice.</p>` };
 }
 
 export function journalPanel(log) {
@@ -82,9 +81,9 @@ export function mapPanel(world) {
 
 export function helpPanel() {
   return { kind: 'panel', html: `<h2>Help</h2>
-    <h3>Choosing</h3><p>Hold a button for ${esc(holdWords())}; a bar fills inside it. Let go early to cancel. On a computer, hold an arrow key or W A S D.</p>
-    <h3>In a fight</h3><p>Page 1 is your weapon's four attacks, each on the side it hits (the button says where and how fast). Swipe forward (left, or E) for your abilities; swipe back (right, or Q) for Pray, Item, Block, and Shift range, which always sit right behind page 1. The pages wrap around. Fights happen at Close, Approach, or Far (the three boxes by the enemy's name): Shift range steps in or backs off, and weapons only hit within their reach. An enemy out of reach chases you. From Far you can Retreat back to where you came from; the enemy stays wounded until you Sleep. Block stops every normal attack that exchange and steadies your lowest bar a little, but the enemy's block-breaker (its name tag shows when it's ready) gets through, and Blocking twice running brings it round sooner. In the Graphic displays you can also hold a part of the enemy to strike it there.</p>
+    <h3>Choosing</h3><p>Tap a button to choose it. A touch that turns into a swipe doesn't count, and a tap right after the screen changes is ignored, so one tap never lands twice. On a computer, click, or press an arrow key or W A S D.</p>
+    <h3>In a fight</h3><p>Page 1 is your weapon's four attacks, each on the side it hits (the button says where and how fast). Swipe forward (left, or E) for your abilities; swipe back (right, or Q) for Pray, Item, Block, and Shift range, which always sit right behind page 1. The pages wrap around. Fights happen at Close, Approach, or Far (the three boxes by the enemy's name): Shift range steps in or backs off, and weapons only hit within their reach. An enemy out of reach chases you. From Far you can Retreat back to where you came from; the enemy stays wounded until you Sleep. Block stops every normal attack that exchange and steadies your lowest bar a little, but the enemy's block-breaker (its name tag shows when it's ready) gets through, and Blocking twice running brings it round sooner. In the Graphic displays you can also tap a part of the enemy to strike it there.</p>
     <p>Enemies give nothing away unless something helps you read them (Pray may make you Focused). Learn their patterns.</p>
-    <h3>Luck</h3><p>When a ★ appears, tap it (or press L), then hold a choice for a lucky attempt.</p>
+    <h3>Luck</h3><p>When a ★ appears, tap it (or press L), then tap a choice for a lucky attempt.</p>
     <h3>Corners</h3><p>Bottom left: your character. Bottom right: your inventory. Top left: the map. Top right: this menu.</p>` };
 }
