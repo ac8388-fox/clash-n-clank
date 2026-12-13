@@ -75,7 +75,7 @@ export const ENEMIES = {
     guardChance: 0.5,
     weapons: ['claws', 'bite'],
     chase: 0.65,                 // out of its reach, how often it closes in (it's fast)
-    springBack: 0.15,            // at Close with Pounce ready: how often it leaps back to pounce in next
+    springBack: 0.25,            // at Close with Pounce ready: how often it leaps back to pounce in next
     breaker: { id: 'pounce', name: 'Pounce', weapon: 'claws', target: 'legs', bonus: 1, cooldown: 3, leaps: true,
                chance: { base: 0.05, afterBlock: 0.3, afterTwoBlocks: 0.7 } },
     armor: { head: null, body: null, legs: null },
@@ -121,7 +121,7 @@ export const ENEMIES = {
     art: 'barrow-knight',
     range: 'Approach',
     line: 'Turn back.',
-    attrs: { STR: 5, AGI: 4, WIS: 2, FAI: 3 },
+    attrs: { STR: 5, AGI: 3, WIS: 2, FAI: 3 },
     damageBonus: 2,
     feintChance: 0.25,
     luck: 6,
@@ -147,13 +147,18 @@ export const ENEMIES = {
     guard: { feints: [{ action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' }] },
     pattern: [
       // Its Shield Bash (Left, Fair, hard: it can Clank) is its block-breaker, not a pattern move.
+      // Its light move: a quick shield shove (Fair, faster than its greatsword,
+      // 2 less damage, at least 1) mixed in (a fifth of the time on those steps), so even a careful
+      // player takes the odd knock.
       { id: 'k1', when: 'default', variants: [
         { id: 'k1-head', action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' },
         { id: 'k1-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
+        { id: 'k1-shove', action: 'attack', weapon: 'shield', target: 'right', clash: 'right', bonus: -2, light: true, verb: 'shoves', share: 0.2 },
       ] },
       { id: 'k2', when: 'default', variants: [
         { id: 'k2-right', action: 'attack', weapon: 'greatsword', target: 'right', clash: 'left' },
         { id: 'k2-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
+        { id: 'k2-shove', action: 'attack', weapon: 'shield', target: 'left', clash: 'left', bonus: -2, light: true, verb: 'shoves', share: 0.2 },
       ] },
       // After it is Blocked it guards (or, as its feint, strikes back low).
       { id: 'k3', when: 'afterBlocked', variants: [
@@ -164,6 +169,7 @@ export const ENEMIES = {
       { id: 'k4', when: 'default', variants: [
         { id: 'k4-legs', action: 'attack', weapon: 'greatsword', target: 'legs', clash: 'legs' },
         { id: 'k4-head', action: 'attack', weapon: 'greatsword', target: 'head', clash: 'head' },
+        { id: 'k4-shove', action: 'attack', weapon: 'shield', target: 'right', clash: 'right', bonus: -2, light: true, verb: 'shoves', share: 0.2 },
       ] },
     ],
     fortuneHints: [

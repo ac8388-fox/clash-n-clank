@@ -38,13 +38,16 @@ import { getWeapon, WEAPONS, ARMOR, CONSUMABLES, mainAttack, weaponAttack } from
 import { ABILITIES } from '../data/abilities.js';
 import { TRAITS, PRAY_TPTS } from '../data/traits.js';
 import {
-  ATTRS, attrTotals, luckOf, rollFortune, rollLuckyDice, luckyResult, favoredAttr, favorDice,
+  ATTRS, attrTotals, luckOf, abilityDamage, weaponDamage, rollFortune, rollLuckyDice, luckyResult, favoredAttr, favorDice,
   computeHit, blockResult, applyDamage, damageCharacter, isDefeated, staminaOf,
   tellWorkChance, readingLead, tellLevelAfterNight, TELL_LEVEL, TELL_NAME,
   useAttribute, actionAttribute, isPredictable, tickCooldowns, restoreStamina,
   lowestPool, lowestPoolWithRoom, blockRefill, drinkDraught, applyCombatFatigue, wearItem, isBroken, missChance, inReach, DISTANCES,
 } from './rules.js';
 import { createRng, pickDistinct } from './random.js';
+
+// Ability effects that strike a spot (the rest are stances, pressure, or a Block).
+const STRIKES = new Set(['planB', 'strike', 'disrupt', 'feint']);
 
 export const TARGETS = ['head', 'left', 'right', 'legs'];
 export const SPEED_RANK = { Drawn: 0, Fair: 1, Swift: 2 };
@@ -200,6 +203,8 @@ export function stepOptions(combat) {
 
   const below = enemy.pattern.find(s => s.when === 'below50');
   if (below && !E.enrageUsed && sum(E.stamina) < sum(E.totals) / 2) return [{ step: below, p: 1 }];
+  // Disarmed (Disrupt): it picks its weapon back up.
+  if (E.disarmed) return [{ step: { id: 'recover', when: 'recover', variants: [{ id: 'recover', action: 'recover', weapon: E.disarmed }] }, p: 1 }];
   // Out of its reach: it chases (closes one step and strikes) or holds back.
   if (!enemyReaches(enemy, combat.distance)) return chaseOptions(enemy, combat);
   if (h.length >= 2 && isPredictable(h)) return [{ step: counterStep(enemy, h[h.length - 1]), p: 1 }];
@@ -268,8 +273,14 @@ export function variantOdds(enemy, step) {
   const n = step.variants.length;
   if (n === 1) return [1];
   if (step.evenOdds) return step.variants.map(() => 1 / n);
+  // A variant with its own `share` (the knight's light shove) takes that share;
+  // the main move and the feints split the rest as usual.
+  const fixed = step.variants.reduce((s, v) => s + (v.share || 0), 0);
+  const rest = step.variants.filter(v => !v.share).length;
   const f = enemy.feintChance;
-  return step.variants.map((_, i) => (i === 0 ? 1 - f : f / (n - 1)));
+  return step.variants.map((v, i) => v.share ? v.share
+    : rest === 1 ? 1 - fixed
+    : (1 - fixed) * (i === 0 ? 1 - f : f / (rest - 1)));
 }
 
 // For tests and simulations: the same combat with the enemy committed to a
@@ -602,13 +613,29 @@ export function availableActions(character, combat) {
     const a = getAbility(id);
     const cd = character.cooldowns[id] || 0;
     const winded = a.speed === 'Drawn' && hasTrait(character, 'winded');   // Winded: no Drawn actions
-    const target = a.target === 'main' ? (main && main.target) : a.target || null;
+    const target = a.target === 'main' ? (main && main.target) : a.target === 'choose' ? null : a.target || null;
     // Plan B switches weapons, so it stays usable out of reach (the hit misses, the switch happens).
-    const canReach = reach || a.effect === 'planB';
+    // A thrown weapon reaches Approach and Far but not Close; stances and Blocks need no reach.
+    const canReach = a.thrown ? distance !== 'Close'
+      : !STRIKES.has(a.effect) && a.effect !== 'retaliate' ? true
+      : reach || a.effect === 'planB';
     return { id, name: a.name, enabled: cd === 0 && !!weapon && !winded && canReach, cooldownLeft: cd, speed: a.speed, winded,
-             target, reach: canReach };
+             target, choose: a.target === 'choose', reach: canReach, damage: abilityHitFor(character, a, weapon) };
   });
   return { page1, attacks, abilities, weapon: weapon && weapon.name, reach, move };
+}
+
+// The damage an ability's strike would do now, before the enemy's armor and any
+// Advantage (what its button shows): a damaging ability's scaled damage
+// (× its multiplier), or the weapon's main attack for Plan B; null for none.
+export function abilityHitFor(character, ability, weapon) {
+  const totals = attrTotals(character);
+  if (ability.power) {
+    const d = Math.max(1, abilityDamage(ability, character, totals));
+    return ability.multiplier ? Math.ceil(d * ability.multiplier) : d;
+  }
+  if (ability.effect === 'planB' && weapon) return Math.max(1, weaponDamage(weapon, totals) + (mainAttack(weapon).damage || 0));
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -644,8 +671,11 @@ export function submitAction(characterIn, combatIn, choice) {
   } else if (!['pray', 'attack', 'block', 'item', 'move'].includes(action)) {
     throw new Error('Unknown action: ' + action);
   }
-  const isAttack = action === 'attack' || action === 'ability';
-  const targeted = isAttack;                 // a Block covers every spot; it asks no target
+  // Strikes hit a spot; stances and pressure (Retaliate, Press) don't, and
+  // Counterweight is a Block. A Block covers every spot; it asks no target.
+  const isAttack = action === 'attack' || (action === 'ability' && STRIKES.has(ability.effect));
+  const targeted = isAttack;
+  const blocking = action === 'block' || (action === 'ability' && ability.effect === 'counterweight');
   if (action === 'item' && draughtCount(c) === 0) throw new Error('No items left');
   // Shift range: one step closer ('in') or farther ('out'). Retreat (from Far) is retreat().
   const distanceBefore = cb.distance || enemy.range;
@@ -667,11 +697,25 @@ export function submitAction(characterIn, combatIn, choice) {
     attack = weaponAttack(weapon, { attackId: choice.attackId, target: choice.attackId ? null : choice.target });
     if (!attack) throw new Error('No such attack');
     choice = { ...choice, attackId: attack.id, target: attack.target };
+  } else if (action === 'ability' && ability.target === 'choose') {
+    // Feint: a false spot and a real one.
+    if (!TARGETS.includes(choice.fake) || !TARGETS.includes(choice.target) || choice.fake === choice.target) {
+      throw new Error('Pick a false spot and a different real one');
+    }
   } else if (action === 'ability') {
     const t = ability.target === 'main' ? mainAttack(weapon).target : ability.target;
     if (t) choice = { ...choice, target: t };
   }
   if (targeted && !TARGETS.includes(choice.target)) throw new Error('Choose Head, Left, Right, or Legs');
+  if (ability && ability.thrown && distanceBefore === 'Close') throw new Error('Too close to throw: step back first.');
+
+  // Feint: is the enemy fooled? Always, if its own attack goes for the false
+  // spot; otherwise by chance (engine/combat.js → feintChance).
+  let feint = null;
+  if (ability && ability.effect === 'feint') {
+    const auto = mv.action === 'attack' && mv.target === choice.fake;
+    feint = { fake: choice.fake, fooled: auto || rng.next() < feintChance(c, cb, ability) };
+  }
 
   // Using an attribute: counts toward fatigue; at 0 stamina it wears Natural down.
   const attr = action === 'move' ? 'AGI' : actionAttribute(action, { weapon, ability, item: action === 'item' ? CONSUMABLES.herbalDraught : null });
@@ -701,7 +745,8 @@ export function submitAction(characterIn, combatIn, choice) {
 
   // --- 4. Order by speed -----------------------------------------------------
   let pSpeed = null;
-  if (isAttack) pSpeed = SPEED_RANK[action === 'ability' ? ability.speed : attack.speed];
+  if (action === 'ability' && !blocking) pSpeed = SPEED_RANK[ability.speed];
+  else if (action === 'attack') pSpeed = SPEED_RANK[attack.speed];
   else if (action === 'pray') pSpeed = SPEED_RANK.Fair;
   else if (action === 'item') pSpeed = SPEED_RANK[CONSUMABLES.herbalDraught.speed];
   else if (action === 'move') pSpeed = SPEED_RANK.Fair;
@@ -715,6 +760,8 @@ export function submitAction(characterIn, combatIn, choice) {
   if (mv.action === 'attack') eSpeed = SPEED_RANK[getWeapon(mv.weapon).speed];
   else if (mv.action === 'enrage') eSpeed = SPEED_RANK.Fair;
   if (eSpeed !== null && hasCondition(E, 'hindered')) eSpeed -= 1;
+  // Pressed: its next attack has a Speed disadvantage.
+  if (eSpeed !== null && E.speedPenaltyNext && mv.action === 'attack') { eSpeed -= 1; E.speedPenaltyNext = false; }
 
   const bothTimed = pSpeed !== null && eSpeed !== null;
   const playerSlower = bothTimed && pSpeed < eSpeed;
@@ -722,7 +769,7 @@ export function submitAction(characterIn, combatIn, choice) {
 
   let playerAdv = false;
   if (isAttack) {
-    playerAdv = P.advantageNext || hasTrait(c, 'emboldened');
+    playerAdv = P.advantageNext || hasTrait(c, 'emboldened') || !!(feint && feint.fooled);
     P.advantageNext = false;
     removeTrait(c, 'emboldened');
   }
@@ -744,7 +791,8 @@ export function submitAction(characterIn, combatIn, choice) {
   const ctx = { c, cb, enemy, step, mv, ability, lines, rng, lucky, events };
 
   // --- 5. Attacks meet (equal speed, or one step apart) -----------------------
-  if (isAttack && mv.action === 'attack') {
+  // (A Feint never meets its attack: that is the point of it.)
+  if (isAttack && mv.action === 'attack' && !feint) {
     const meet = attacksInteract({
       playerTarget: choice.target, enemyTarget: mv.target, playerSpeed: pSpeed, enemySpeed: eSpeed,
       playerWeapon: weapon, enemyWeapon: getWeapon(mv.weapon),
@@ -802,6 +850,7 @@ export function submitAction(characterIn, combatIn, choice) {
     if (lucky && lucky.success) { slipped = true; lines.push('You slip back before it can strike.'); }
   }
   if (mv.hold) lines.push('It holds back, on guard.');
+  if (mv.action === 'recover') lines.push(`It snatches up its ${getWeapon(mv.weapon).name.toLowerCase()}.`);
   // Its own step back (keep away, or spring back to pounce) happens first too.
   if ((mv.backstep && DISTANCES.indexOf(cb.distance || enemy.range) < DISTANCES.indexOf(enemy.range)) || mv.action === 'backoff') {
     cb.distance = farther(cb.distance || enemy.range);
@@ -809,7 +858,8 @@ export function submitAction(characterIn, combatIn, choice) {
     events.push({ type: 'move', who: 'enemy', distance: cb.distance });
   }
   const actors = [];
-  if (action !== 'block' && action !== 'move') actors.push({ side: 'player', speed: pSpeed });
+  const readied = action === 'ability' && ability.effect === 'retaliate';
+  if (!blocking && action !== 'move' && !readied) actors.push({ side: 'player', speed: pSpeed });
   if ((mv.action === 'attack' && !slipped) || mv.action === 'enrage') actors.push({ side: 'enemy', speed: eSpeed });
   actors.sort((a, b) => b.speed - a.speed);
 
@@ -822,7 +872,7 @@ export function submitAction(characterIn, combatIn, choice) {
     for (const a of group) {
       if (canceled.has(a.side)) continue;
       if (a.side === 'player' && !playerDown) {
-        resolvePlayer(ctx, { action, weapon, ability, attack, target: choice.target, pSpeed, eSpeed,
+        resolvePlayer(ctx, { action, weapon, ability, attack, target: choice.target, pSpeed, eSpeed, feint,
                              playerAttackMod, enemyBlockMod, enemyOffensive: mv.action === 'attack' });
       }
       if (a.side === 'enemy' && !enemyDown && mv.action === 'enrage') {
@@ -836,7 +886,8 @@ export function submitAction(characterIn, combatIn, choice) {
           events.push({ type: 'move', who: 'enemy', distance: cb.distance });
         }
         const staggered = resolveEnemy(ctx, { weaponId: mv.weapon, target: mv.target, enemyAttackMod, move: mv,
-                                              playerBlocking: action === 'block', playerBlockMod });
+                                              playerBlocking: blocking, playerBlockMod });
+        if (readied) ctx.attackedAt = mv.target;
         if (staggered) for (const b of actors.slice(i + group.length)) if (b.side === 'player') canceled.add('player');
       }
     }
@@ -851,7 +902,7 @@ export function submitAction(characterIn, combatIn, choice) {
       weaponId: mv.action === 'attack' ? mv.weapon : enemy.weapons[0],
       target: mv.target || 'left',
       enemyAttackMod: null,
-      playerBlocking: action === 'block',
+      playerBlocking: blocking,
       playerBlockMod, move: mv.action === 'attack' ? mv : null,
       free: true,     // the opening it was handed: it can't miss
     });
@@ -874,8 +925,28 @@ export function submitAction(characterIn, combatIn, choice) {
       events.push({ type: 'hit', who: 'player', target: main.target, amount: landed });
     }
   }
-  if (action === 'block') cb.stats.playerBlocks += 1;
-  if (action === 'block' && ctx.playerStopped && !isDefeated(staminaOf(ctx.c))) {
+  // Retaliate (Readied): counter where it attacked; if it didn't attack, Advantage next.
+  if (readied && !isDefeated(E.stamina) && !isDefeated(staminaOf(ctx.c))) {
+    if (ctx.attackedAt && weapon && inReach(weapon, cb.distance || enemy.range)) {
+      lines.push('Readied, you counter!');
+      resolvePlayer(ctx, { action, weapon, ability, target: ctx.attackedAt, playerAttackMod: null, clashWin: true });
+    } else if (!ctx.attackedAt) {
+      P.advantageNext = true;
+      lines.push('Readied, you wait; nothing comes. Advantage on your next attack.');
+    }
+  }
+  // Counterweight: a Block that stopped an attack shifts you to your weapon's reach.
+  if (action === 'ability' && ability.effect === 'counterweight' && ctx.playerStopped && weapon) {
+    const to = weapon.reach === 'Far' ? 'Far' : weapon.reach;
+    if ((cb.distance || enemy.range) !== to) {
+      cb.distance = to;
+      lines.push(`Counterweight: you shift to ${to} range, your ${weapon.name.toLowerCase()}’s reach.`);
+      events.push({ type: 'move', who: 'player', distance: to });
+    }
+  }
+
+  if (blocking) cb.stats.playerBlocks += 1;
+  if (blocking && ctx.playerStopped && !isDefeated(staminaOf(ctx.c))) {
     const totals = attrTotals(ctx.c);
     const rf = blockRefill(staminaOf(ctx.c), totals);
     if (rf.amount > 0) {
@@ -901,6 +972,19 @@ function resolvePlayer(ctx, o) {
   const E = cb.enemy;
   const mult = lucky && lucky.success ? lucky.multiplier : 1;
 
+  // Pressure (Press): no strike; it may slow its next attack.
+  if (o.action === 'ability' && o.ability.effect === 'press') {
+    const p = scaledChance(o.ability.chance, ctx.c);
+    if (ctx.rng.next() < p) { E.speedPenaltyNext = true; lines.push('You press it hard: its next attack will be slower.'); }
+    else lines.push('You press, but it holds its ground.');
+    return;
+  }
+  // Feint read: it turns the strike aside.
+  if (o.feint && !o.feint.fooled) {
+    lines.push(`It reads your feint (false: ${ENEMY_PART[o.feint.fake]}) and turns the strike aside.`);
+    return;
+  }
+
   if (o.action === 'attack' || o.action === 'ability') {
     const what = o.ability ? `${o.ability.name} (${o.weapon.name.toLowerCase()})` : `your ${o.weapon.name.toLowerCase()}`;
     let dmg = computeHit({
@@ -908,9 +992,12 @@ function resolvePlayer(ctx, o) {
       armorWeight: enemy.armor[SLOT_FOR[o.target]], resistWeak: damageMultiplier(enemy, o.weapon.drains),
       abilityMultiplier: o.ability && o.ability.multiplier ? o.ability.multiplier : 1, luckyMultiplier: mult,
       bonus: (o.attack && o.attack.damage) || 0,
+      // A damaging ability: its own power plus its share of your attributes.
+      base: o.ability && o.ability.power ? abilityDamage(o.ability, ctx.c) : null,
     });
+    if (o.feint && o.feint.fooled) lines.push(`It falls for your feint (false: ${ENEMY_PART[o.feint.fake]}).`);
     let blocked = false;
-    if (!o.clashWin && mv.action === 'block') {                // an enemy Block stops every attack
+    if (!o.clashWin && mv.action === 'block' && !(o.feint && o.feint.fooled)) {                // an enemy Block stops every attack
       const br = blockResult(dmg, o.enemyBlockMod);
       dmg = br.taken;
       blocked = true;
@@ -937,6 +1024,11 @@ function resolvePlayer(ctx, o) {
       const verb = PLAYER_VERB[o.weapon.id] || 'hits';
       const subject = o.ability ? `${o.ability.name}: your ${o.weapon.name.toLowerCase()}` : `Your ${o.weapon.name.toLowerCase()}`;
       lines.push(`${subject} ${verb} ${ENEMY_PART[o.target]}. ${damageText(r.applied)}`);
+      if (o.ability && o.ability.inflicts === 'offBalance' && !isDefeated(E.stamina)) {
+        addCondition(E, 'offBalance', cb.exchange);
+        lines.push('It reels, Off-Balance.');
+      }
+      if (o.ability && o.ability.effect === 'disrupt') disrupt(ctx);
     }
     if (o.ability) afterAbility(ctx);
     return;
@@ -986,8 +1078,41 @@ function afterAbility(ctx) {
       P.weaponIndex = next;
       lines.push(`You switch to your ${getWeapon(c.gear.ready[next]).name.toLowerCase()}.`);
     }
-    P.speedPenaltyNext = true;
+    if (!ability.noPenalty) P.speedPenaltyNext = true;
+    // Weapon Flow: step to the new weapon's reach.
+    if (ability.flow) {
+      const w = currentWeapon(c, P);
+      if (w && (cb.distance || ctx.enemy.range) !== w.reach) {
+        cb.distance = w.reach;
+        lines.push(`You flow to ${w.reach} range.`);
+        ctx.events.push({ type: 'move', who: 'player', distance: w.reach });
+      }
+    }
   }
+}
+
+// Disrupt: a weapon the enemy holds (not claws or teeth) goes flying; it
+// spends its next exchange picking it up (stepOptions → the recover step).
+function disrupt(ctx) {
+  const { cb, enemy, mv, lines } = ctx;
+  const held = enemy.weapons.filter(id => !getWeapon(id).natural);
+  if (!held.length) { lines.push('There is nothing in its hands to knock away.'); return; }
+  const id = held.includes(mv.weapon) ? mv.weapon : held[0];
+  cb.enemy.disarmed = id;
+  lines.push(`Its ${getWeapon(id).name.toLowerCase()} goes flying!`);
+}
+
+// Chances that grow with the class level: +5% per level (Build Spec Slice 2 →
+// Ability scaling: non-damage effects).
+export function scaledChance(base, character) {
+  return Math.min(0.95, base + 0.05 * (character.classLevel || 1));
+}
+// Feint: the chance it is fooled. Its base chance and class level, then
+// 5% for each point of Wisdom you have over it (less if it has more);
+// never below 10% or above 90%.
+export function feintChance(character, combat, ability) {
+  const lead = character.attrs.WIS.stamina - combat.enemy.stamina.WIS;
+  return Math.max(0.1, Math.min(0.9, scaledChance(ability.chance, character) + 0.05 * lead));
 }
 
 // Does the player's attack miss? Returns the result line if it does.
@@ -997,7 +1122,7 @@ function playerMisses(ctx, o) {
   const w = o.weapon.name.toLowerCase();
   let line = null;
   if (hasCondition(cb.player, 'offBalance')) line = `Off-Balance, your ${w} swings wide.`;
-  else if (!inReach(o.weapon, cb.distance || enemy.range)) line = `Your ${w} can't reach it at ${cb.distance || enemy.range} range.`;
+  else if (!(o.ability && o.ability.thrown) && !inReach(o.weapon, cb.distance || enemy.range)) line = `Your ${w} can't reach it at ${cb.distance || enemy.range} range.`;
   else if (mv.shifts && o.eSpeed !== null && o.eSpeed >= o.pSpeed) line = `It sidesteps; your ${w} cuts empty air.`;
   if (line) cb.stats.situationalMisses += 1;
   else {
@@ -1054,9 +1179,9 @@ function resolveEnemy(ctx, o) {
   dmg += enemy.damageBonus || 0;
   if (E.enraged) dmg += 1;
   const mv = o.move || {};
-  dmg += mv.bonus || 0;
+  dmg = Math.max(1, dmg + (mv.bonus || 0));      // a light move (bonus below 0) still does at least 1
 
-  const verb = ENEMY_VERB[weapon.id] || 'hits';
+  const verb = mv.verb || ENEMY_VERB[weapon.id] || 'hits';
   if (o.playerBlocking && mv.unblockable) {
     cb.stats.blocksBroken += 1;
     lines.push(`${mv.name || 'It'} breaks through your Block!`);
@@ -1259,6 +1384,7 @@ function cleanup(ctx) {
   const idx = loop.findIndex(s => s.id === step.id);
   if (idx >= 0) E.loopIndex = (idx + 1) % loop.length;
   E.lastStepId = step.id;
+  if (step.id === 'recover') E.disarmed = null;
 
   if (isDefeated(E.stamina)) {
     cb.outcome = 'victory';

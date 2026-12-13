@@ -248,3 +248,53 @@ Slice 2 is built in six steps, each saved to the main branch and checked on a ph
 
 - **New art in the current style: done.** Every new enemy (Cutthroat, Brute, Bandit Captain, Ghoul) and place (Village, Bandit Road, Old Mill, Chapel Ruins) has pictures in both the house and full-color styles, made the same way as the werewolf and the knight. They are in `assets/` as `<name>.png`, `<name>@2x.png`, `<name>-sprite@2x.png` and `<name>-bg@2x.png` (enemy art names: `cutthroat`, `brute`, `bandit-captain`, `ghoul`; places: `village`, `bandit-road`, `old-mill`, `chapel-ruins`), and the enemies' sprite boxes and hit zones are in `data/enemyArt.js`.
 - **Class entry:** chosen at character creation in this slice (above).
+
+## Step 1 as built: leveling and ability scaling
+
+**XP and levels**
+
+- XP for winning a fight (10 per enemy) and passing a trial (5, clean or with a setback). The result line says "+10 XP (victory)." Moral choices, quests and the ambush pay out in their own steps. A Retreat gives no XP.
+- The thresholds are one table in `data/leveling.js` with a pacing setting: **test** (Level 2 at 30, Level 3 at 80, the numbers above) and **full** (300 and 800: placeholders until the real pace is set). The game uses `PACING = 'test'`.
+- Crossing a threshold shows "You feel ready to grow. Rest or Sleep to level up." on the status line (travel, trial and camp screens), and the character sheet shows XP, the next threshold and "ready to grow". The level-up screen opens after the next Rest or Sleep; if there is XP for two levels, the second level-up follows the first.
+- Level 3 is the top in this slice: more XP is kept but doesn't level.
+- **Settings → Testing: +10 XP** (only during a run) adds XP without a fight, for playtesting. It should be hidden before release.
+
+**The level-up screen** (one step at a time, like character creation: tap an option to read its details, tap it again to choose; swipe down to go back a step)
+
+1. **Specialize** (Level 3, when the Main occupation qualifies): the specialization (Primary and Secondary, what changes) or "Stay a Fighter" (the offer stays open and shows on the character sheet; it moves to the guild hall in Step 4).
+2. **Grow:** +Primary, and the split points shown as choices. A Fighter is pure Strength, so there is one choice (+4 STR at Level 2, +6 STR at Level 3); a Gladiator splits 3 between Strength and Wisdom four ways. The details show each total before and after.
+3. **Learn one:** the level's two abilities. Each shows its speed, target, damage at the attributes after this level's growth (with how it is worked out), a one-line effect and the full description.
+4. **Upgrade one** (Level 3): Plan B → Follow-up or Crusher → Punisher (a Gladiator also gets Weapon Flow and Upend). The other Level 1 ability upgrades at Level 5.
+5. **Done**, with a summary.
+
+**Ability scaling.** `engine/rules.js → abilityDamage` uses the table above: power + p × Primary + s × Secondary, rounded down; a base class's Secondary is its Primary. Damaging abilities: Crusher and Punisher (power 2), Disrupt and Feint (power 1), Retaliate's counter (power 2), and the Gladiator's Upend (power 2, × 75%) and Weapon Throw (power 2). Plan B, Follow-up and Weapon Flow are Basic Attacks, so they use the weapon's own damage. Every ability button in a fight shows its damage now ("Head · Drawn · 4 dmg"), and so does the character sheet.
+
+Crusher was "+50% damage" in Slice 1; it now follows the table. For a starting Human Fighter (STR 8) Crusher drops from 5 to 3, the same as a sword swing, so at Level 1 it is a slow head strike, not a big hit. It pulls ahead as Strength grows (Level 2: 4; Level 3 as Punisher: 8).
+
+**The abilities** (speed and target from Class Abilities; power, cooldown by speed: Swift 1, Fair 2, Drawn 3)
+
+| Ability | Level | Speed | Target | Power | What it does in the game |
+| --- | --- | --- | --- | --- | --- |
+| Disrupt | 2 | Swift | Right | 1 | A light blow; if it lands and the enemy holds a weapon (not claws or teeth), the weapon goes flying and the enemy spends its next exchange picking it up (no attack) |
+| Feint | 2 | Swift | You pick a false spot, then a real one | 1 | Fooled: the strike lands with Advantage, even through a Block. Read: it turns the strike aside (no damage). Always fooled if its own attack was going for your false spot. A Feint never Clashes or Clanks |
+| Retaliate | 3 | Fair | None (the counter hits where it attacked you) | 2 | Readied stance. Attacked: you take the blow, then counter where it struck; the counter can't miss. Not attacked: Advantage on your next attack |
+| Press | 3 | Swift | None | — | 50% + 5% per class level: its next attack has a Speed disadvantage |
+| Follow-up | 3 (upgrade) | Fair | Main attack | weapon | Plan B with no Speed disadvantage after |
+| Punisher | 3 (upgrade) | Drawn | Head | 2 | Crusher (first-upgrade shares); a hit leaves it Off-Balance |
+| Counterweight (Gladiator) | 3 | Swift | None (a Block) | — | A Block; if it stops an attack, you shift to your weapon's reach |
+| Weapon Throw (Gladiator) | 3 | Fair | Main attack | 2 | Only from Approach or Far; the throw reaches Far |
+| Weapon Flow (Gladiator) | 3 (upgrade) | Fair | Main attack | weapon | Plan B, then move to the new weapon's reach; the Speed disadvantage applies |
+| Upend (Gladiator) | 3 (upgrade) | Drawn | Head | 2 × 75% | Upward strike; it leaves the target Off-Balance |
+
+**Open questions from Step 1** (Class Abilities doesn't say; the game uses the placeholder in brackets until decided)
+
+1. **Disrupt:** what "knock a held item from the hand" does in a fight, and for how long [the enemy spends its next exchange picking the weapon up; the swing it already started still lands]. Should it work on natural weapons at all [no: just the light hit]? It is strong against the knight: used every other exchange, the knight only attacks half the time.
+2. **Feint:** how the opponent "tries to read the deception" [50% + 5% per class level + 5% per point of Wisdom you have over it, between 10% and 90%], what a read Feint costs [the strike is turned aside], and what the false spot does [it always fools an enemy whose attack was aimed there].
+3. **Retaliate:** does the Readied stance stop the attack, or do you take it and then counter [you take it, then counter]? How hard is the counter [power 2]?
+4. **Press:** its base chance [50%] and whether it lasts more than the next attack [no].
+5. **Punisher:** which "fitting TNT" [Off-Balance, the one enemies already have; its hold doesn't grow with level yet].
+6. **Plan B / Follow-up / Weapon Flow:** are they scaled abilities or the weapon's Basic Attack [the weapon's attack: no power]?
+7. **Weapon Throw:** does the weapon leave your hand, and what "sharp ones may stick" does [it comes back; sticking isn't built].
+8. **Pugilist:** its abilities need fists or gauntlets and Grapple rules, which aren't in the game. A Thief, Sailor or Acrobat sees the Pugilist offer at Level 3, but it is marked "not yet" and can't be taken.
+9. **Non-damage scaling:** "+5% chance or +1 exchange per class level" is applied to Press and Feint (+5% per level). Durations (Off-Balance, the Disrupt pickup) stay one exchange.
+10. **Crusher at Level 1** is no stronger than a sword swing for a STR 8 character (see above). Power 3 for Crusher, or a bigger Level 1 share, would keep it a "stronger attack" from the start.

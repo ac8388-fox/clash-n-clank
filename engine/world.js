@@ -11,6 +11,7 @@
 import { getEvent, DIRECTIONS } from '../data/events.js';
 import { getEnemy } from '../data/enemies.js';
 import { createGame } from './state.js';
+import { gainXp, XP } from './leveling.js';
 import { travel, advanceTime, rest, sleep, canSleep, isDefeated, staminaOf } from './rules.js';
 import { startCombat, finishCombat } from './combat.js';
 import { beginTrial } from './trial.js';
@@ -118,12 +119,15 @@ export function retreatTo(worldIn) {
 // After a fight: combat fatigue, mark the enemy defeated, and check the run.
 // After a Retreat the enemy keeps its wounds (world.wounded) and the player is
 // back where they came from; it doesn't count as a defeat.
-// Returns { character, world, fatigue, outcome, runOver: 'victory' | 'defeat' | null }.
+// A victory earns XP (10 per enemy; xpLines says so, and when you feel ready to grow).
+// Returns { character, world, fatigue, outcome, xpLines, runOver: 'victory' | 'defeat' | null }.
 export function endFight(character, worldIn, combat) {
   const f = finishCombat(character, combat);
   const w = clone(worldIn);
   let world = w;
+  let c = f.character, xpLines = [];
   if (combat.outcome === 'victory') {
+    ({ character: c, lines: xpLines } = gainXp(c, XP.fight, 'victory'));
     world.defeated = { ...world.defeated, [combat.enemyId]: true };
     const { [combat.enemyId]: _, ...rest } = world.wounded || {};
     world.wounded = rest;
@@ -132,7 +136,7 @@ export function endFight(character, worldIn, combat) {
     world.wounded = { ...(world.wounded || {}), [combat.enemyId]: { ...combat.enemy.stamina } };
     world = retreatTo(world).world;
   }
-  return { character: f.character, world, fatigue: f.fatigue, outcome: combat.outcome, runOver: runOutcome(f.character, world) };
+  return { character: c, world, fatigue: f.fatigue, outcome: combat.outcome, xpLines, runOver: runOutcome(c, world) };
 }
 
 // The slice ends when both enemies are defeated, or the character is.

@@ -25,6 +25,7 @@
 // Pure functions: they return new character and world objects. Randomness goes
 // through the seeded generator in world.rngState.
 
+import { gainXp, XP } from './leveling.js';
 import { getTrial, RACIAL_TRIAL_TEXT } from '../data/events.js';
 import { getRace } from '../data/races.js';
 import { TRAITS } from '../data/traits.js';
@@ -103,6 +104,7 @@ function gainSetback(c, setback, lines) {
 
 // Attempt one option. choice: { dir, lucky }.
 // Returns { character, world, outcome, lines, next }:
+// Passing (clean or with a setback) earns XP.
 //   outcome 'success' (clean) | 'shortfall' (through, with a TNT) |
 //           'blocked' (a Lucky-only attempt failed: not through, Injured) |
 //           'defeat' (every pool empty).
@@ -185,5 +187,8 @@ export function attemptTrial(characterIn, worldIn, choice) {
     lines.push('You collapse on the far side. Your strength is spent.');
     return { character: c, world: w, outcome: 'defeat', lines, next: 'end' };
   }
-  return { character: c, world: w, outcome: clean ? 'success' : 'shortfall', lines, next: t.success.next };
+  // Passing a trial, any way, earns XP.
+  const xp = gainXp(c, XP.trial, 'trial passed');
+  lines.push(...xp.lines);
+  return { character: xp.character, world: w, outcome: clean ? 'success' : 'shortfall', lines, next: t.success.next };
 }

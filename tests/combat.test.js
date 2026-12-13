@@ -730,7 +730,7 @@ test('Clash won: damage-changing abilities still apply (Crusher against the knig
   const r1 = C.submitAction(s.c, s.cb, { action: 'ability', abilityId: 'crusher' });
   ok(r1.combat.pendingClash, 'Clash');
   const r = C.submitClash(r1.character, r1.combat, r1.combat.pendingClash.enemyDir);
-  eq(r.combat.enemy.stamina.STR, KNIGHT.STR - 4, 'sword 3 × 1.5 = 5, Medium helm −1');
+  eq(r.combat.enemy.stamina.STR, KNIGHT.STR - 2, 'Crusher 2 + 20% of STR 8 = 3, Medium helm −1');
   eq(totalStamina(r.character), totalStamina(s.c), 'its greatsword does not land');
   eq(r.character.cooldowns.crusher, 3, 'Crusher still goes on cooldown');
 });
@@ -832,14 +832,14 @@ test('Item: the draught skips a bar with a total of 0; +0 only when every bar is
   eq(R.drinkDraught({ ...practiceFighter(), attrs: { ...practiceFighter().attrs } }).gained, {});
   eq(practiceFighter().pack, [{ itemId: 'herbalDraught', qty: 3 }], 'a new Fighter carries three');
 });
-test('Crusher: +50% damage at Drawn speed; armor still applies', () => {
+test('Crusher: power 2 + 20% of Strength at Drawn speed; armor still applies', () => {
   let s = fight('barrowKnight', 'crusher');
   eq(step(s), 'k1');
   s = act(s, { action: 'block' });                   // its first swing is blocked → jumps to k3
   eq(step(s), 'k3');
   s.cb = C.withVariant(s.cb, 'k3-legs');             // its feint there: a low swing, not a Block
-  // Crusher comes down on the head: sword 3 × 1.5 = 5, Medium helm −1 = 4
-  eq(act(s, { action: 'ability', abilityId: 'crusher' }).cb.enemy.stamina.STR, KNIGHT.STR - 4);
+  // Crusher comes down on the head: 2 + 20% of STR 8 = 3 (rounded down), Medium helm −1 = 2
+  eq(act(s, { action: 'ability', abilityId: 'crusher' }).cb.enemy.stamina.STR, KNIGHT.STR - 2);
 });
 test('Cooldowns: Plan B (Fair) is unavailable for 2 exchanges, Crusher (Drawn) for 3', () => {
   let s = act(fight(), { action: 'ability', abilityId: 'planB', target: 'head' });

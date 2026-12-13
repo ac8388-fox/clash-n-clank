@@ -6,6 +6,7 @@
 import { getRace } from '../data/races.js';
 import { WEAPONS, ARMOR } from '../data/items.js';
 import { TRAITS, PRAY_TPTS } from '../data/traits.js';
+import { getClass } from '../data/classes.js';
 import { rollDie, pickDistinct } from './random.js';
 
 export const ATTRS = ['STR', 'AGI', 'WIS', 'FAI'];          // order everywhere
@@ -229,6 +230,24 @@ export function weaponDamage(weapon, totals) {
   return TIER_DAMAGE[weapon.tier] + Math.floor((totals[attr] || 0) / 5);
 }
 
+// ---------------------------------------------------------------------------
+// Ability scaling (Build Spec Slice 2 → Ability scaling)
+// ---------------------------------------------------------------------------
+// A damaging ability deals its own power plus a share of the character's
+// Primary and Secondary totals, rounded down. A base class's Secondary is its
+// Primary. Advantage, armor, resist / weak and lucky multipliers then apply as usual.
+export const SCALING = {
+  base:     { p: 0.20, s: 0.00 },   // Level 1 Base, Level 2 Minor, Level 3 Major
+  upgrade1: { p: 0.25, s: 0.10 },   // first upgrade (Level 3)
+  upgrade2: { p: 0.30, s: 0.15 },   // second upgrade (Level 5, Slice 3)
+};
+export function abilityDamage(ability, character, totals = attrTotals(character)) {
+  if (!ability || !ability.power) return null;
+  const cls = getClass(character.classId || 'fighter');
+  const { p, s } = SCALING[ability.tier || 'base'];
+  return Math.floor(ability.power + p * (totals[cls.primary] || 0) + s * (totals[cls.secondary] || 0) + 1e-9);
+}
+
 // Advantage: +50% damage, rounded up. Disadvantage: −50%, rounded down, minimum 1.
 export function applyAttackModifier(damage, modifier) {
   if (modifier === 'advantage') return Math.ceil(damage * 1.5);
@@ -252,9 +271,10 @@ export function applyResistWeak(damage, multiplier = 1) {
 // Full hit: weapon damage (× any ability multiplier), then Advantage or
 // Disadvantage, armor, resist or weak, then a lucky multiplier.
 // bonus: the attack's own damage change (Thrust and Jab −1); never below 1.
+// base: a damaging ability's own damage (abilityDamage), in place of the weapon's.
 export function computeHit({ weapon, totals, modifier = null, armorWeight = null,
-                             resistWeak = 1, abilityMultiplier = 1, luckyMultiplier = 1, bonus = 0 }) {
-  let d = Math.max(1, weaponDamage(weapon, totals) + bonus);
+                             resistWeak = 1, abilityMultiplier = 1, luckyMultiplier = 1, bonus = 0, base = null }) {
+  let d = Math.max(1, (base ?? weaponDamage(weapon, totals)) + bonus);
   if (abilityMultiplier !== 1) d = Math.ceil(d * abilityMultiplier);
   d = applyAttackModifier(d, modifier);
   d = applyArmor(d, armorWeight);

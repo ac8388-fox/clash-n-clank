@@ -10,6 +10,7 @@ import { travelView } from './travel.js';
 import { trialView, campView } from './event.js';
 import { combatView, pageCount } from './combat.js';
 import { endView } from './end.js';
+import { levelUpView, levelUpSteps } from './levelup.js';
 import { menuOverlay, settingsPanel, journalPanel, mapPanel, helpPanel } from './menu.js';
 import { characterPanel } from './character.js';
 import { inventoryPanel } from './inventory.js';
@@ -24,6 +25,9 @@ import { newRun, go, arrival, campRest, campSleep, beginFight, endFight } from '
 import { attemptTrial, beginTrial } from '../engine/trial.js';
 import { submitAction, submitClash, retreat } from '../engine/combat.js';
 import { ATTRS, favoredAttr } from '../engine/rules.js';
+import { readyToGrow, applyLevelUp, gainXp } from '../engine/leveling.js';
+import { getAbility } from '../data/abilities.js';
+import { getClass } from '../data/classes.js';
 
 const GAME_KEY = 'clash-n-clank.game';
 const GAME_VERSION = 1;
@@ -63,6 +67,11 @@ function startFight(enemyId) {
   const f = beginFight(g.character, g.world, enemyId);
   g.world = f.world; g.combat = f.combat; g.screen = 'combat'; g.lastEnemyArt = getEnemy(enemyId).art;
   ui.page = 0; ui.pending = null; ui.armed = false; ui.fx = null;
+}
+function startLevelUp() {
+  g.screen = 'levelup';
+  g.levelup = { step: null, specialize: null, split: null, pick: null, upgrade: null };
+  ui.hl = null;
 }
 function finish(outcome) { g.screen = 'end'; g.runOver = outcome; g.combat = null; }
 
@@ -132,7 +141,36 @@ const act = {
       const still = !healed && g.character.traits.some(t => t.id === 'injured') ? ' Your injury still aches; it needs the Village.' : '';
       say([`You sleep and wake in the Morning, fully rested. Day ${g.world.day}.${healed}${still}`]);
     }
+    // Ready to grow: the level-up screen opens now, then the journey goes on.
+    if (readyToGrow(g.character)) return startLevelUp();
     act.leaveCamp(true);
+  },
+  // The level-up screen: each step records a choice and moves on; Done applies them.
+  levelUp(kind, value) {
+    const lu = g.levelup;
+    if (kind === 'spec' && value && value.locked) { say([`${value.name}: ${value.locked}`]); return; }
+    if (kind === 'done') {
+      const before = g.character;
+      g.character = applyLevelUp(g.character, lu);
+      const c = g.character;
+      const got = [`You grow to Level ${c.classLevel}${c.classId !== before.classId ? `, a ${getClass(c.classId).name}` : ''}.`];
+      if (lu.pick) got.push(`You learn ${getAbility(lu.pick).name}.`);
+      if (lu.upgrade) got.push(`${getAbility(lu.upgrade).name} replaces ${getAbility(getAbility(lu.upgrade).upgrades).name}.`);
+      say(got);
+      g.levelup = null; ui.hl = null;
+      if (readyToGrow(g.character)) return startLevelUp();        // enough XP for another level
+      g.screen = 'travel';
+      return act.leaveCamp(true);
+    }
+    if (kind === 'spec') lu.specialize = value;
+    if (kind === 'grow') lu.split = value;
+    if (kind === 'pick') lu.pick = value;
+    if (kind === 'upgrade') lu.upgrade = value;
+    // A different specialization changes the picks: clear the later choices.
+    if (kind === 'spec') { lu.split = null; lu.pick = null; lu.upgrade = null; }
+    const steps = levelUpSteps(g.character, lu);
+    lu.step = steps[steps.indexOf(kind) + 1] || 'done';
+    ui.hl = null;
   },
   leaveCamp(rested) {
     if (!rested) say(['You break camp.']);
@@ -189,7 +227,7 @@ function finishFight() {
   const outcome = g.combat.outcome;
   addLines([outcome === 'victory' ? `Victory! Combat fatigue: ${drops}.`
     : outcome === 'retreat' ? `You fall back to the ${getEvent(g.world.eventId).name}. It is ${g.world.timeOfDay}. Combat fatigue: ${drops}.`
-    : 'You are defeated.']);
+    : 'You are defeated.', ...(f.xpLines || [])]);
   g.combat = null;
   if (f.runOver) return finish(f.runOver);
   if (outcome === 'retreat') return arrive(arrival(g.world));   // back where you came from (it may hold a trial or a fight)
@@ -207,10 +245,11 @@ function currentView() {
   else if (g.screen === 'trial') v = trialView(ctx);
   else if (g.screen === 'camp') v = campView(ctx);
   else if (g.screen === 'combat') v = combatView(ctx);
+  else if (g.screen === 'levelup') v = levelUpView(ctx);
   else v = endView(ctx);
   const inRun = !!(g && g.character && g.screen !== 'end');
   if (ui.overlay === 'menu') v.overlay = menuOverlay(inRun);
-  else if (ui.overlay === 'settings') v.overlay = settingsPanel(settings);
+  else if (ui.overlay === 'settings') v.overlay = settingsPanel(settings, inRun);
   else if (ui.overlay === 'journal') v.overlay = journalPanel(g.log);
   else if (ui.overlay === 'map') v.overlay = mapPanel(g.world);
   else if (ui.overlay === 'help') v.overlay = helpPanel();
@@ -261,6 +300,15 @@ function tap(id) {
   else if (id.startsWith('display:')) { settings.display = id.split(':')[1]; write(SETTINGS_KEY, settings); }
   else if (id.startsWith('motion:')) { settings.motion = id.split(':')[1]; write(SETTINGS_KEY, settings); }
   else if (id === 'star') toggleLucky();
+  else if (id === 'testxp' && inRun) {
+    // Settings → Testing: +10 XP (to try leveling without playing it out).
+    const r = gainXp(g.character, 10, 'testing');
+    g.character = r.character;
+    addLines(r.lines);
+    ui.toast = readyToGrow(g.character) ? '+10 XP. You feel ready to grow.' : `+10 XP (${g.character.xp} in all).`;
+    save();
+    setTimeout(() => { ui.toast = null; draw(); }, 1500);
+  }
   else if (id === 'faceTrial') { act.faceTrial(); save(); }
   draw();
 }
@@ -280,6 +328,12 @@ function back() {
   if (ui.overlay) { ui.overlay = null; draw(); return; }
   if (!g) return;
   if (g.screen === 'combat' && ui.pending) { ui.pending = null; draw(); return; }
+  if (g.screen === 'levelup') {
+    const steps = levelUpSteps(g.character, g.levelup);
+    const i = steps.indexOf(g.levelup.step || steps[0]);
+    if (i > 0) { g.levelup.step = steps[i - 1]; ui.hl = null; save(); draw(); }
+    return;
+  }
   if (g.screen === 'creation') {
     const order = ['race', 'lucky', 'occupation', 'name'];
     const i = order.indexOf(g.creation.step);

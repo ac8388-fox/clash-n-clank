@@ -28,7 +28,7 @@ import {
 import { getEnemy } from '../data/enemies.js';
 import { createRng } from '../engine/random.js';
 import { createCharacter } from '../engine/state.js';
-import { ATTRS, attrTotals, attrTotal, computeHit } from '../engine/rules.js';
+import { ATTRS, attrTotals, attrTotal, computeHit, luckOf, luckyDiceCount, favorDice, MAX_LUCKY_DICE, DICE_ORDER } from '../engine/rules.js';
 import { getWeapon, weaponAttack } from '../data/items.js';
 import { getAbility } from '../data/abilities.js';
 import { SPEED_RANK } from '../engine/combat.js';
@@ -87,8 +87,35 @@ export function allChoices(character, combat) {
   // Shift range (never Retreat: the simulated players fight it out).
   if (acts.move.closeIn) out.push({ action: 'move', dir: 'in' });
   if (acts.move.backOff) out.push({ action: 'move', dir: 'out' });
-  for (const a of acts.abilities) if (a.enabled) out.push({ action: 'ability', abilityId: a.id, target: a.target });
+  const OPP = { head: 'legs', legs: 'head', left: 'right', right: 'left' };
+  for (const a of acts.abilities) {
+    if (!a.enabled) continue;
+    if (a.choose) for (const t of TARGETS) out.push({ action: 'ability', abilityId: a.id, target: t, fake: OPP[t] });   // Feint
+    else out.push({ action: 'ability', abilityId: a.id, target: a.target });
+  }
   return out;
+}
+
+// ---- Fortune openings ----------------------------------------------------------------------------
+// Chance a lucky attempt succeeds: at least one die shows the lucky number.
+export function luckyOdds(character, attr) {
+  const n = Math.min(MAX_LUCKY_DICE, luckyDiceCount(luckOf(character)) + favorDice(character, attr));
+  return 1 - DICE_ORDER.slice(0, n).reduce((q, sides) => q * (1 - 1 / sides), 1);
+}
+const shareLeft = (c) => ATTRS.reduce((s, k) => s + c.attrs[k].stamina, 0) / Math.max(1, ATTRS.reduce((s, k) => s + attrTotal(c, k), 0));
+// A sensible use of a Fortune opening on an attack: a failure hands the enemy a
+// free hit and leaves you Off-Balance, so only gamble when you can afford it –
+// plenty of stamina left, or a critical would finish the enemy – or the odds are good.
+export function takeOpening(character, combat, choice, { careful = true } = {}) {
+  if (!combat.current.fortune || !combat.current.fortune.open) return choice;
+  if (!(choice.action === 'attack' || choice.action === 'ability')) return choice;
+  const p = luckyOdds(character, 'STR');
+  const left = shareLeft(character);
+  const enemyLeft = total(combat.enemy.stamina);
+  const finishes = enemyLeft <= 6;
+  const ok = careful ? (p >= 0.4 || (finishes && left > 0.35) || (left > 0.75 && p >= 0.2))
+                     : left > 0.5;
+  return ok ? { ...choice, lucky: true } : choice;
 }
 
 const sameAsLast = (combat, ch) => {
@@ -300,8 +327,9 @@ export function attentivePlayer(rng, { best = 0.75 } = {}) {
       const guess = moves.length ? moves[0].m.target || TARGETS[0] : TARGETS[0];
       const ranked = rankChoices(character, combat, allChoices(character, combat),
         moves.map(({ m, p }) => ({ cb: imagine(combat, m), p })), guess);
-      if (rng.next() < best || ranked.length < 2) return ranked[0].ch;
-      return ranked[1 + Math.floor(rng.next() * Math.min(2, ranked.length - 1))].ch;
+      const pick = rng.next() < best || ranked.length < 2 ? ranked[0].ch
+        : ranked[1 + Math.floor(rng.next() * Math.min(2, ranked.length - 1))].ch;
+      return takeOpening(character, combat, pick);
     },
     observe(combatBefore, choice) {
       if (combatBefore.current.step.when === 'chase') return;   // chasing isn't part of its pattern
@@ -329,7 +357,12 @@ export function attentivePlayer(rng, { best = 0.75 } = {}) {
 export function newPlayer(rng) {
   let lastHitAt = null;
   return {
+    // It takes a Fortune opening on an attack about half the time, when it isn't hurt.
     choose(character, combat) {
+      const ch = this.pick(character, combat);
+      return rng.next() < 0.5 ? takeOpening(character, combat, ch, { careful: false }) : ch;
+    },
+    pick(character, combat) {
       const acts = availableActions(character, combat);
       const low = ATTRS.some(k => character.attrs[k].stamina <= Math.max(1, Math.floor(attrTotal(character, k) / 4)));
       if (low && acts.page1[3].enabled && rng.next() < 0.6) return { action: 'item' };
@@ -388,7 +421,7 @@ export function randomClash(rng) {
 
 export function simulateFight({ seed, policy, clashPick, player = null, enemyId = 'werewolf', character = practiceFighter(),
                                timeOfDay = 'Morning', maxExchanges = 200 }) {
-  if (player) { policy = player.choose; clashPick = player.clash; }
+  if (player) { policy = player.choose.bind(player); clashPick = player.clash; }
   let c = character;
   let cb = startCombat(c, enemyId, { seed, timeOfDay });
   const stats = { exchanges: 0, noClue: 0, hidden: 0, twoClues: 0, enemyBlocks: 0, clanks: 0, clashes: 0, tells: 0, focusedExchanges: 0, prays: 0 };

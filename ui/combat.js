@@ -42,6 +42,9 @@ export function pageCount(character) {
 
 const DIR_OF = { head: 'up', left: 'left', right: 'right', legs: 'down' };
 const SPOT = { head: 'Head', left: 'Left', right: 'Right', legs: 'Legs' };
+const ABILITY_ICON = { crusher: 'hammer', punisher: 'hammer', upend: 'hammer', disrupt: 'fist', feint: 'swap',
+                       retaliate: 'block', press: 'fist', counterweight: 'block', weaponThrow: 'right' };
+const ABILITY_KIND = { retaliate: 'stance', press: 'pressure', counterweight: 'Block' };
 // A weapon attack as a button: its name, where it hits, its speed (and −1 if it hits lighter).
 function attackButton(a, act) {
   return {
@@ -150,6 +153,24 @@ export function combatView(ctx) {
     return v;
   }
 
+  // Feint: pick a false spot, then the real one. Swipe down cancels.
+  if (ui.pending && ui.pending.abilityId === 'feint') {
+    const fake = ui.pending.fake || null;
+    v.diamond = {};
+    for (const d of DIRS) {
+      const t = TARGET[d];
+      v.diamond[d] = fake
+        ? { label: TARGET_LABEL[t], sub: t === fake ? 'the false one' : 'strike here', icon: TARGET_ICON[t], zone: t, enabled: t !== fake,
+            run: () => act.fight({ action: 'ability', abilityId: 'feint', fake, target: t }) }
+        : { label: TARGET_LABEL[t], sub: 'show this one', icon: TARGET_ICON[t], zone: t,
+            run: () => act.pend({ action: 'ability', abilityId: 'feint', fake: t }) };
+    }
+    v.center = { html: fake ? 'Feint<br>real spot?' : 'Feint<br>false spot?' };
+    v.bottom = [...v.bottom, { text: fake ? `False: ${SPOT[fake]}. Now the spot you really strike. Swipe down to cancel.` : 'First the spot you pretend to strike. Swipe down to cancel.', cls: 'dim' }];
+    if (v.enemy) { v.enemy.targeting = true; v.enemy.zoneRun = Object.fromEntries(DIRS.filter(d => TARGET[d] !== fake).map(d => [TARGET[d], v.diamond[d].run])); }
+    return v;
+  }
+
   const n = pageCount(c);
   v.dots = { n, i: ui.page };
   v.diamond = {};
@@ -176,11 +197,13 @@ export function combatView(ctx) {
       const want = a.target ? DIR_OF[a.target] : null;
       const d = want && !v.diamond[want] ? want : DIRS.find(x => !v.diamond[x]);
       const spent = a.cooldownLeft > 0 || a.winded;
+      // The sub line: where it hits (or what it is), its speed, and its damage now.
+      const where = a.target ? SPOT[a.target] : a.choose ? 'you pick' : ABILITY_KIND[a.id] || '';
       v.diamond[d] = {
-        label: a.name, icon: a.id === 'crusher' ? 'hammer' : 'swap', dashed: spent, zone: a.target, enabled: a.enabled,
-        sub: a.winded ? 'Winded' : a.cooldownLeft ? `ready in ${a.cooldownLeft}` : !a.reach ? 'can’t reach'
-          : `${a.target ? SPOT[a.target] + ' · ' : ''}${a.speed}`,
-        run: () => act.fight({ action: 'ability', abilityId: a.id }),
+        label: a.name, icon: ABILITY_ICON[a.id] || 'swap', dashed: spent, zone: a.target, enabled: a.enabled,
+        sub: a.winded ? 'Winded' : a.cooldownLeft ? `ready in ${a.cooldownLeft}` : !a.reach ? (getAbility(a.id).thrown ? 'too close' : 'can’t reach')
+          : [where, a.speed, a.damage ? `${a.damage} dmg` : null].filter(Boolean).join(' · '),
+        run: a.choose ? () => act.pend({ action: 'ability', abilityId: a.id }) : () => act.fight({ action: 'ability', abilityId: a.id }),
       };
     }
   }

@@ -93,3 +93,74 @@ test('Creation shows what each lucky number favors, in one line', () => {
   eq([v.diamond.up.sub, v.diamond.right.sub, v.diamond.down.sub, v.diamond.left.sub], ['Faith', 'Strength', 'Wisdom', 'Agility']);
   ok(text(v.details.right).includes('It suits a Beastborn: Strength is one of your strengths.'), text(v.details.right));
 });
+
+// --- Slice 2, Step 1: the level-up screen, ability damage on buttons, Feint, Testing XP --------
+import { levelUpView, levelUpSteps } from '../ui/levelup.js';
+import { settingsPanel } from '../ui/menu.js';
+import { growLines } from '../ui/common.js';
+import * as LV from '../engine/leveling.js';
+import { createCharacter } from '../engine/state.js';
+import { createWorld } from '../engine/state.js';
+
+const lvHero = (occ = 'knight', xp = 30) => ({ ...createCharacter({ name: 'T', raceId: 'human', luckyNumber: 2, occupationId: occ }), xp });
+const lvCtx = (c, lu, hl = null) => ({ g: { character: c, world: createWorld(1), levelup: lu, lines: [] }, ui: { hl }, act: new Proxy({}, { get: () => () => {} }) });
+const plainText = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('Ready to grow: the status line says so until the level-up', () => {
+  eq(growLines(lvHero('knight', 29)), []);
+  eq(growLines(lvHero('knight', 30)).map(x => x.text), ['You feel ready to grow. Rest or Sleep to level up.']);
+});
+test('Level-up screen (Level 2): grow, pick, done; growth shown as a choice with the new total', () => {
+  const c = lvHero();
+  const lu = { step: null };
+  eq(levelUpSteps(c, lu), ['grow', 'pick', 'done']);
+  const g = levelUpView(lvCtx(c, lu));
+  eq(g.name.text, 'Level 2');
+  eq(g.diamond.up.label, '+4 STR');
+  eq(g.diamond.up.sub, 'STR 12');
+  ok(plainText(g.details.up).includes('Strength: 8 → 12'), g.details.up);
+  const p = levelUpView(lvCtx(c, { step: 'pick' }));
+  eq([p.diamond.left.label, p.diamond.right.label], ['Disrupt', 'Feint']);
+  eq(p.detailsOn, 'left', 'the first option starts highlighted');
+});
+test('Level-up: every ability is described before choosing (speed, target, damage now, effect)', () => {
+  const c = lvHero();
+  const p = levelUpView(lvCtx(c, { step: 'pick' }));
+  const d = plainText(p.details.left);
+  ok(d.includes('Swift') && d.includes('Target: Right') && d.includes('Damage now: 3') && d.includes('power 1 + 20% of Strength 12'), d);
+  ok(d.includes(ABILITY_SHORT('disrupt')), d);
+  ok(plainText(p.details.right).includes('a false spot and a real one'), p.details.right);
+});
+import { ABILITIES as AB } from '../data/abilities.js';
+const ABILITY_SHORT = (id) => AB[id].short.replace(/’/g, '’');
+test('Level-up (Level 3, a Knight): the Gladiator offer first, then grow, pick, and the upgrade', () => {
+  const c2 = LV.applyLevelUp(lvHero(), { pick: 'feint' });
+  const c = { ...c2, xp: 80 };
+  eq(levelUpSteps(c, {}), ['spec', 'grow', 'pick', 'upgrade', 'done']);
+  const s = levelUpView(lvCtx(c, { step: 'spec' }));
+  eq([s.diamond.up.label, s.diamond.down.label], ['Gladiator', 'Stay a Fighter']);
+  ok(plainText(s.details.up).includes('Secondary Wisdom'), s.details.up);
+  const u = levelUpView(lvCtx(c, { step: 'upgrade' }));
+  eq([u.diamond.left.label, u.diamond.right.label], ['Follow-up', 'Punisher']);
+  ok(plainText(u.details.right).includes('Crusher → Punisher'));
+  const ug = levelUpView(lvCtx(c, { step: 'upgrade', specialize: 'gladiator' }));
+  eq(Object.values(ug.diamond).map(x => x.label).sort(), ['Follow-up', 'Punisher', 'Upend', 'Weapon Flow']);
+  const gg = levelUpView(lvCtx(c, { step: 'grow', specialize: 'gladiator' }));
+  eq(Object.keys(gg.diamond).length, 4, 'four ways to split 3 points between Strength and Wisdom');
+});
+test('Ability buttons show their damage now; Feint asks a false spot, then the real one', () => {
+  const c = LV.applyLevelUp(lvHero(), { pick: 'feint' });
+  const g = { character: c, combat: startCombat(c, 'werewolf', { seed: 1 }), world: { from: 'crossroads' }, lines: [] };
+  const act = new Proxy({}, { get: () => () => {} });
+  const d = combatView({ g, ui: { page: 1, armed: false }, act }).diamond;
+  const subs = Object.fromEntries(Object.values(d).map(x => [x.label, x.sub]).sort((a, b) => a[0].localeCompare(b[0])));
+  eq(subs, { Crusher: 'Head · Drawn · 4 dmg', Feint: 'you pick · Swift · 3 dmg', 'Plan B': 'Right · Fair · 4 dmg' });
+  const f1 = combatView({ g, ui: { page: 1, armed: false, pending: { action: 'ability', abilityId: 'feint' } }, act }).diamond;
+  eq(f1.up.sub, 'show this one');
+  const f2 = combatView({ g, ui: { page: 1, armed: false, pending: { action: 'ability', abilityId: 'feint', fake: 'head' } }, act }).diamond;
+  eq([f2.up.enabled, f2.down.sub], [false, 'strike here']);
+});
+test('Settings: “Testing: +10 XP” appears during a run (not on the title screen)', () => {
+  ok(settingsPanel({ display: 'text' }, true).html.includes('Testing: +10 XP'));
+  ok(!settingsPanel({ display: 'text' }, false).html.includes('Testing'));
+});

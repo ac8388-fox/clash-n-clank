@@ -3,7 +3,7 @@
 // call engine functions to get a new one.
 
 import { getRace } from '../data/races.js';
-import { classAttrsAt } from '../data/classes.js';
+import { startingClassAttrs } from '../data/classes.js';
 import { ATTRS, attrTotal, START_DURABILITY } from './rules.js';
 import { newSeed } from './random.js';
 
@@ -20,7 +20,7 @@ export const STARTING_ABILITIES = ['planB', 'crusher'];
 export function createCharacter({ name, raceId, luckyNumber, occupationId, luckAttr = null }) {
   if (!(luckyNumber >= 1 && luckyNumber <= 4)) throw new Error('Lucky number must be 1 to 4');
   const race = getRace(raceId);
-  const cls = classAttrsAt('fighter', 1);
+  const cls = startingClassAttrs('fighter');
 
   const character = {
     name,
@@ -30,6 +30,7 @@ export function createCharacter({ name, raceId, luckyNumber, occupationId, luckA
     attrs: {},
     classId: 'fighter',
     classLevel: 1,
+    xp: 0,                 // experience (engine/leveling.js); the level-up waits for a Rest or Sleep
     abilities: [...STARTING_ABILITIES],
     mainOccupation: { id: occupationId, level: 1 },
     minorOccupations: [],

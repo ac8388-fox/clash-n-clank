@@ -3,7 +3,7 @@
 // the direction just traveled; visited places are named.
 import { getEvent, DIR_FOR_BUTTON } from '../data/events.js';
 import { exitsFor, arrival } from '../engine/world.js';
-import { statsFor, resultLines, DIR_WORD } from './common.js';
+import { statsFor, resultLines, growLines, DIR_WORD } from './common.js';
 
 export function travelView(ctx) {
   const { g } = ctx;
@@ -14,8 +14,8 @@ export function travelView(ctx) {
     topBar: { stats: statsFor(g.character), compass: { facing: w.facing } },
     name: { text: ev.name, kind: 'place', right: w.timeOfDay },
     top: [g.text],
-    bottom: resultLines(g.lines),
-    results: resultLines(g.lines),
+    bottom: [...resultLines(g.lines), ...growLines(g.character)],
+    results: [...resultLines(g.lines), ...growLines(g.character)],
     diamond: {},
     center: { text: 'Where to?' },
     helper: 'tap the compass for the map',

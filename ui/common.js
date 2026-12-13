@@ -1,5 +1,6 @@
 // Small helpers the screens share.
 import { ATTRS, attrTotal } from '../engine/rules.js';
+import { readyToGrow } from '../engine/leveling.js';
 
 export const ATTR_WORD = { STR: 'Strength', AGI: 'Agility', WIS: 'Wisdom', FAI: 'Faith' };
 export const DIR_WORD = { N: 'North', E: 'East', S: 'South', W: 'West' };
@@ -28,4 +29,9 @@ export function diceFrom(lines, luckyNumber) {
     }
   }
   return null;
+}
+
+// The status line once a level has been earned (the level-up waits for a Rest or Sleep).
+export function growLines(character) {
+  return character && readyToGrow(character) ? [{ text: 'You feel ready to grow. Rest or Sleep to level up.', cls: 'hint' }] : [];
 }

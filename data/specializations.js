@@ -3,8 +3,8 @@
 // its qualifying occupations (Main or Minor). Drafts except Fighter's.
 
 export const SPECIALIZATIONS = [
-  { base: 'Fighter', name: 'Gladiator', occupations: ['knight', 'mercenary', 'blacksmith'] },
-  { base: 'Fighter', name: 'Pugilist', occupations: ['acrobat', 'sailor', 'thief'] },
+  { base: 'Fighter', name: 'Gladiator', classId: 'gladiator', occupations: ['knight', 'mercenary', 'blacksmith'] },
+  { base: 'Fighter', name: 'Pugilist', classId: 'pugilist', occupations: ['acrobat', 'sailor', 'thief'] },
   { base: 'Guardian', name: 'Paladin', occupations: ['knight', 'acolyte', 'pilgrim'] },
   { base: 'Guardian', name: 'Sentinel', occupations: ['mason', 'porter', 'mercenary'] },
   { base: 'Ranger', name: 'Fletcher', occupations: ['hunter', 'woodcutter', 'angler'] },
@@ -26,4 +26,11 @@ export const SPECIALIZATIONS = [
 // The specializations an occupation unlocks, e.g. ['Gladiator (Fighter)', 'Commander (Tactician)'].
 export function unlockedBy(occupationId) {
   return SPECIALIZATIONS.filter(s => s.occupations.includes(occupationId)).map(s => `${s.name} (${s.base})`);
+}
+
+// The specializations a character qualifies for (any one occupation, Main or
+// Minor) that the game can offer for its base class: [{ name, classId, … }].
+export function specializationsFor(character, baseName) {
+  const occ = [character.mainOccupation && character.mainOccupation.id, ...(character.minorOccupations || []).map(o => o.id || o)];
+  return SPECIALIZATIONS.filter(s => s.base === baseName && s.classId && s.occupations.some(o => occ.includes(o)));
 }

@@ -7,7 +7,7 @@
 import { getEvent, getTrial } from '../data/events.js';
 import { trialOptions, setbackName } from '../engine/trial.js';
 import { canSleep } from '../engine/world.js';
-import { statsFor, resultLines, DIR_WORD, ATTR_WORD } from './common.js';
+import { statsFor, resultLines, growLines, DIR_WORD, ATTR_WORD } from './common.js';
 
 const OPTION_ICON = {
   'Pray for passage': 'FAI', 'Brace the post': 'post', 'Study the knots': 'WIS', 'Dash across': 'AGI',
@@ -32,10 +32,11 @@ export function trialView(ctx) {
     bottom: [
       ...(fortune.open ? [{ text: `★ ${fortune.hint} Tap the star, then tap a choice, for a lucky attempt.`, cls: 'hint' }] : []),
       ...resultLines(g.lines),
+      ...growLines(g.character),
       ...(luckyNote ? [{ text: luckyNote, cls: 'dim' }] : []),
       { text: 'Up to 3 short still gets you through, but empties that bar and leaves a setback. Swipe down to leave.', cls: 'dim' },
     ],
-    results: [...resultLines(g.lines), ...(luckyNote ? [{ text: luckyNote, cls: '' }] : [])],
+    results: [...resultLines(g.lines), ...growLines(g.character), ...(luckyNote ? [{ text: luckyNote, cls: '' }] : [])],
     hint: fortune.open ? `★ ${fortune.hint}${armed ? ' Armed: tap a choice.' : ''}` : null,
     diamond: {},
     center: { text: 'What do you do?' },
@@ -65,7 +66,7 @@ export function campView(ctx) {
     name: { text: ev.safeSleep ? `Camp · ${ev.name}` : 'Camp', kind: 'place', right: w.timeOfDay },
     always: true,
     top: [ev.safeSleep ? 'A warm bed and a safe roof. Here, sleep can mend an injury.' : 'You make camp in the open.'],
-    bottom: [...resultLines(g.lines),
+    bottom: [...resultLines(g.lines), ...growLines(g.character),
       { text: sleepOk ? 'Rest restores half of each bar. Sleep restores all of them and wakes you in the Morning.'
                      : 'Rest restores half of each bar and takes part of the day. You can only Sleep in the Evening or at Night.', cls: 'dim' }],
     diamond: {

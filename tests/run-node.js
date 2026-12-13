@@ -4,6 +4,7 @@ import './rules.test.js';
 import './combat.test.js';
 import './world.test.js';
 import './ui.test.js';
+import './leveling.test.js';
 
 // --quick skips the slow balance tests (hundreds of simulated fights).
 const results = await runAll({ includeSlow: !process.argv.includes('--quick') });

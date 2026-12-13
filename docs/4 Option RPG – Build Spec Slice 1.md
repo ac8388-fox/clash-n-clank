@@ -282,26 +282,23 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 - **New player:** doesn't know or study the patterns, and doesn't watch the block-breaker. It mostly attacks (the main attack half the time), Blocks about a quarter of the time, now and then prays, drinks a draught when a bar runs low, and tries an ability when its weapon can't reach.
 - **Random buttons:** presses any button it can, mostly on the page in front of it (page 1, the attacks, 70% of the time; the last page, Pray, Item, Block, 20%; the abilities 10%).
 - **After a typical trial:** the cheapest Gorge option without the racial ability (Study the knots, WIS 6 against 7): WIS at 0 and Dazed.
+- **Fortune openings:** the attentive player takes one on an attack only when it can afford a failure (good odds, a critical that would finish the enemy while it has over a third of its stamina left, or plenty of stamina and at least 20% odds); the new player, about half the time when it is above half stamina.
 - None of the simulated players Retreat. They do Shift range: the attentive player weighs it like any other move, the new player steps in when its weapon can't reach, and random buttons sometimes press it.
 - For reference, an **expert** who knows every pattern and feint wins 100% against the werewolf and 91–97% against the knight (see Stalling below).
 
-**Difficulty targets** (measured with the realistic players at both starts, prepared and walking in hurt): the attentive player wins 75–85%, about 1 win in 4 a scrape (under 20% of total stamina left), flawless wins (under 10% lost) under 1 in 20; the new player wins 35–55%; random buttons win 10–25%; fights last 10–20 exchanges. Deaths should still come from poor choices or poor preparation: the three strong draughts stay, and the enemies use distance and hit harder instead. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
+**Difficulty targets** (measured with the realistic players at both starts, prepared and walking in hurt): the attentive player wins 75–85%, about 1 win in 4 a scrape (under 20% of total stamina left), flawless wins (under 10% lost) under 1 in 20; the new player wins 35–55% (the Barrow Knight is the slice's boss: 25–45%); random buttons win 10–25%; fights last 10–20 exchanges. Deaths should still come from poor choices or poor preparation: the three strong draughts stay, and the enemies use distance and hit harder instead. Clashes can be set up by choosing an attack, but shouldn't be an easy win.
 
-**Simulated results** (1,200 fights each; `node tests/balance.js 1200`), prepared (full stamina) / walking in hurt (after a typical trial):
+**Simulated results** (1,200 fights each; `node tests/balance.js 1200`), prepared (full stamina) / walking in hurt (after a typical trial). Measured at the start of Slice 2, with Crusher on the Slice 2 scaling formula (power 2 + 20% of Strength), the knight's light shield shove, the werewolf springing back more often, and the simulated players taking Fortune openings sensibly:
 
-|  | Werewolf | Barrow Knight | Target |
+|  | Werewolf | Barrow Knight (boss) | Target |
 | --- | --- | --- | --- |
-| **Attentive player wins** | **89% / 85%** | **85% / 81%** | 75–85% |
-| Attentive scrapes / flawless | 24% / 18% of wins; flawless 1% / 4% | 23% / 17%; flawless 6% / 8% | about 25%; under 5% |
-| **New player wins** | **45% / 34%** | **33% / 25%** | 35–55% |
-| **Random buttons win** | **20% / 13%** | **19% / 12%** | 10–25% |
-| Fight length | attentive 17–19, new 19–21, random 12–14 exchanges | attentive 17, new 15–17, random 10–12 | 10–20 |
-| Clashes (attentive) | about 2 per fight; it wins 57–60% | 2 per fight; it wins 51–52% | not an easy win |
-| Player Blocks (attentive / new) | 9–11% / 23% of exchanges | 20% / 22% | — |
-| Chance misses | about 1 attack in 20 | about 1 in 20 | — |
-| Expert (knows every pattern) | 100%, about 8 exchanges | 98–99%, about 11 exchanges | — |
+| **Attentive player wins** | **86% / 85%** | **82% / 72%** | 75–85% |
+| Attentive scrapes / flawless | 24% / 16% of wins; flawless 1% / 5% | flawless 3% / 5% | about 25%; under 5% |
+| **New player wins** | **40% / 30%** | **37% / 25%** | 35–55% (knight 25–45%) |
+| **Random buttons win** | **21% / 13%** | **24% / 17%** | 10–25% |
+| Fight length (average) | attentive 20–21, new 20–21, random 13–15 exchanges | attentive 19–23, new 16–18, random 12–14 | 10–20 |
 
-**Known shortfalls.** Against the werewolf the attentive player is a little over 85% when prepared (89%), and new-player fights run just over 20 exchanges. Against the knight the new player is under 35% (33% / 25%) and the attentive player's flawless wins are 6–8% (aim under 5%): the knight hits rarely but hard (6), so a careful player sometimes takes no hit at all. Softer, more frequent knight hits were tried and made it far too easy for the attentive player.
+**Known shortfalls.** The werewolf's new player walking in hurt wins 30% (aim 35%) and its fights run about 20–21 exchanges; easing it pushed the attentive player to about 90%. The knight's attentive player walking in hurt wins 72% (aim 75%) and its fights run a little long; a softer knight (Faith 2 as well) gave 88% / 79% attentive, 43% / 30% new, but random buttons won 30% and flawless wins reached 6%. Crusher's lower damage at Level 1 (now no more than a sword swing) is the main reason fights got longer.
 
 **Lucky favor check.** An attentive player who takes every Fortune opening (600 fights per case), with a lucky number that favors its sword (2, Strength) against ones that don't (1 Faith, 4 Agility), wins the same within noise: werewolf 81–83% / 76%, knight 73–76% / 67–69% (prepared / walking in hurt). The extra die doesn't move the difficulty. Taking every opening is a gamble, though: those players win less than ones who never take a lucky attempt (a failure gives the enemy a free attack and leaves you Off-Balance), so openings are worth taking when the stakes suit them, not always.
 
@@ -309,9 +306,9 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 
 |  | Werewolf | Barrow Knight |
 | --- | --- | --- |
-| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 4 / 2 / 3 |
+| STR / AGI / WIS / FAI | 7 / 5 / 2 / 2 | 5 / 3 / 2 / 3 |
 | Damage bonus | +1 to every hit | +2 to every hit |
-| Hits | Claws 3, Bite 4; Pounce 4 (unblockable) | Greatsword 6; Shield Bash 5 (unblockable) |
+| Hits | Claws 3, Bite 4; Pounce 4 (unblockable) | Greatsword 6; Shield shove 1 (light, a fifth of the time on steps 1, 2 and 4); Shield Bash 5 (unblockable) |
 | Block-breaker | Pounce: claws → Legs, Swift, +1, 3-exchange cooldown | Shield Bash: shield → Left, Fair, +1, 3-exchange cooldown |
 | Block-breaker chance when ready | 5%; 30% after you Block; 70% after two Blocks running | same |
 | Clash habit (goes its pattern's Clash direction) | 90% | 70% |
@@ -323,7 +320,7 @@ Stamina, damage, armor, feint, Clash habit, flinch, guard, and block-breaker cha
 | Guard (a Block) | 50% when you strike one spot in 2 of your last 3 turns | 20% when you strike one spot in 2 of your last 3 turns |
 | Range (where its fights start) | Close | Approach |
 | Chase (out of its reach, how often it closes in) | 65% (Pounce doubles as its leap) | 60% |
-| Distance tactic | Spring back to Pounce: 15% (at Close, Pounce ready) | Keep away: 60% (steps back to Approach when you get inside) |
+| Distance tactic | Spring back to Pounce: 25% (at Close, Pounce ready) | Keep away: 60% (steps back to Approach when you get inside) |
 | Weapons | Claws (Swift, Light, drains AGI): Low Rake → Legs, Left Swipe → Left, Right Swipe → Right, Pounce → Legs; Bite (Fair, Medium, drains STR): Bite → Head, Leg Bite → Legs; both natural: they Clash but never Clank | Greatsword (Drawn, Heavy, drains STR): Overhead → Head, Sweeping Cut → Right, Low Sweep → Legs; Shield (Fair, Light, drains STR): Shield Bash → Left; both hard: they can Clank |
 | Armor | None | Medium head, Light body and legs |
 | Weak / resist | — | Weak to FAI (×2) |
